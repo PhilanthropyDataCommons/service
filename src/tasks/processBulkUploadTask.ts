@@ -30,6 +30,7 @@ import {
 	loadSystemUser,
 	loadUserByKeycloakUserId,
 	createFile,
+	loadEphemeralAuthContextByBulkUploadTaskId,
 } from '../database/operations';
 import {
 	EMPTY_AUTH_CONTEXT_ROLES,
@@ -270,22 +271,25 @@ const loadSystemUserAuthContext = async (
 
 const TASK_AUTH_CONTEXT_LIFETIME_SECONDS = ONE_DAY_IN_SECONDS;
 
-const getTaskAuthContextTokenId = (bulkUploadTask: BulkUploadTask): string =>
-	`bulkUploadTask:${bulkUploadTask.id}`;
-
 const getTaskAuthContextExpiration = (): string =>
 	new Date(
 		Date.now() + TASK_AUTH_CONTEXT_LIFETIME_SECONDS * MS_PER_SECOND,
 	).toISOString();
 
-const recordTaskAuthContext = async (
+const loadAndExtendTaskAuthContext = async (
 	db: Pick<TinyPg, 'sql'>,
 	bulkUploadTask: BulkUploadTask,
 ): Promise<AuthContext> => {
+	const { tokenId, userKeycloakUserId } =
+		await loadEphemeralAuthContextByBulkUploadTaskId(
+			db,
+			null,
+			bulkUploadTask.id,
+		);
 	const { item: ephemeralAuthContext } =
 		await createOrUpdateEphemeralAuthContext(db, null, {
-			tokenId: getTaskAuthContextTokenId(bulkUploadTask),
-			userKeycloakUserId: bulkUploadTask.createdBy,
+			tokenId,
+			userKeycloakUserId,
 			notAfter: getTaskAuthContextExpiration(),
 		});
 	return {
@@ -293,6 +297,42 @@ const recordTaskAuthContext = async (
 		user: await loadUserByKeycloakUserId(db, null, bulkUploadTask.createdBy),
 		role: EMPTY_AUTH_CONTEXT_ROLES,
 	};
+};
+
+const loadProcessableTaskAuthContext = async (
+	db: Pick<TinyPg, 'sql'>,
+	systemUserAuthContext: AuthContext,
+	bulkUploadTask: BulkUploadTask,
+	graphileLogger: GraphileLogger,
+): Promise<AuthContext | undefined> => {
+	if (bulkUploadTask.status !== TaskStatus.PENDING) {
+		graphileLogger.warn(
+			'Bulk upload cannot be processed because it is not in a PENDING state',
+			{ bulkUploadTask },
+		);
+		return undefined;
+	}
+	try {
+		return await loadAndExtendTaskAuthContext(db, bulkUploadTask);
+	} catch (err: unknown) {
+		graphileLogger.warn('Loading the bulk upload auth context failed', {
+			err,
+		});
+		await createBulkUploadLog(db, systemUserAuthContext, {
+			bulkUploadTaskId: bulkUploadTask.id,
+			isError: true,
+			details: getBulkUploadLogDetailsFromError(err),
+		});
+		await updateBulkUploadTask(
+			db,
+			systemUserAuthContext,
+			{
+				status: TaskStatus.FAILED,
+			},
+			bulkUploadTask.id,
+		);
+		return undefined;
+	}
 };
 
 const cleanupTemporaryFileMap = async (
@@ -582,15 +622,15 @@ export const processBulkUploadTask = async (
 		payload.bulkUploadId,
 	);
 
-	if (bulkUploadTask.status !== TaskStatus.PENDING) {
-		graphileLogger.warn(
-			'Bulk upload cannot be processed because it is not in a PENDING state',
-			{ bulkUploadTask },
-		);
+	const taskAuthContext = await loadProcessableTaskAuthContext(
+		db,
+		systemUserAuthContext,
+		bulkUploadTask,
+		graphileLogger,
+	);
+	if (taskAuthContext === undefined) {
 		return;
 	}
-
-	const taskAuthContext = await recordTaskAuthContext(db, bulkUploadTask);
 
 	await updateBulkUploadTask(
 		db,

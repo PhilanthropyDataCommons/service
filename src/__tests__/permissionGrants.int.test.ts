@@ -3,7 +3,6 @@ import { app } from '../app';
 import { MS_PER_SECOND, SECONDS_PER_HOUR } from '../constants';
 import {
 	createApplicationForm,
-	createEphemeralUserGroupAssociation,
 	createPermissionGrant,
 	getDatabase,
 	hasApplicationFormPermission,
@@ -24,6 +23,7 @@ import {
 import {
 	createTestChangemaker,
 	createTestDataProvider,
+	createTestEphemeralAuthContext,
 	createTestFunder,
 	createTestOpportunity,
 	createTestPermissionGrant,
@@ -2304,14 +2304,17 @@ describe('/permissionGrants', () => {
 					verbs: [PermissionGrantVerb.VIEW],
 				});
 				const testUser = await loadTestUser(db);
-				await createEphemeralUserGroupAssociation(db, null, {
-					userKeycloakUserId: testUser.keycloakUserId,
-					userGroupKeycloakOrganizationId: stringToKeycloakId(
-						userGroupKeycloakOrganizationId,
-					),
-					notAfter,
-				});
-				return await hasChangemakerPermission(db, getAuthContext(testUser), {
+				const { tokenId } = await createTestEphemeralAuthContext(
+					db,
+					null,
+					{ userKeycloakUserId: testUser.keycloakUserId, notAfter },
+					[stringToKeycloakId(userGroupKeycloakOrganizationId)],
+				);
+				const authContext = {
+					...getAuthContext(testUser),
+					authContextId: tokenId,
+				};
+				return await hasChangemakerPermission(db, authContext, {
 					changemakerId: changemaker.id,
 					permission: PermissionGrantVerb.VIEW,
 					scope: PermissionGrantEntityType.CHANGEMAKER,
@@ -2337,7 +2340,7 @@ describe('/permissionGrants', () => {
 				expect(allowed).toBe(false);
 			});
 
-			it('does not grant permission when the funder user group association has expired', async () => {
+			it('does not grant permission when the auth context listing the funder user group has expired', async () => {
 				const funderOrgId = '6c9d2e3a-0b5f-4a4c-9d8e-3f4a5b6c7d8e';
 				const allowed = await canViewChangemakerViaAllFundersGrant(
 					funderOrgId,

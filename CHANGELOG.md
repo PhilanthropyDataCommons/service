@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - File `downloadUrl` values now make browsers download the file, using its `name`, instead of displaying it.
 
+### Fixed
+
+- Permissions granted to a user group now apply only to requests whose token lists that group, and permissions granted to `allFunders` only to requests whose token lists a group associated with a funder. Previously, after a user presented a token listing a group, their other tokens also received that group's permissions until the first token expired.
+
 ## 0.43.0 2026-11-19
 
 ### Added

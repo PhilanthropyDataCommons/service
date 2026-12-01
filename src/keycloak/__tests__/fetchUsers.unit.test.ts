@@ -1,4 +1,4 @@
-import { PassThrough } from 'node:stream';
+import { Readable } from 'node:stream';
 import nock from 'nock';
 import {
 	InternalValidationError,
@@ -28,6 +28,15 @@ const createUserPage = (offset: number, count: number) =>
 	Array.from({ length: count }, (_unused, index) =>
 		createKeycloakUserRepresentation(offset + index),
 	);
+
+const createBodyInterruptedOnFirstRead = () =>
+	new Readable({
+		read() {
+			// undici rejects interrupted body transfers with
+			// `TypeError: terminated`; simulate that failure.
+			this.destroy(new TypeError('terminated'));
+		},
+	});
 
 const collectListedUsers = async (
 	pages: AsyncGenerator<
@@ -73,15 +82,7 @@ describe('fetchKeycloakUsers', () => {
 				first: '0',
 				max: `${KEYCLOAK_RESOURCE_LIST_PAGE_SIZE}`,
 			})
-			.reply(200, () => {
-				const body = new PassThrough();
-				setTimeout(() => {
-					// undici rejects interrupted body transfers with
-					// `TypeError: terminated`; simulate that failure.
-					body.destroy(new TypeError('terminated'));
-				}, 5);
-				return body;
-			});
+			.reply(200, createBodyInterruptedOnFirstRead);
 
 		await expect(
 			collectListedUsers(fetchKeycloakUsers(AUTHORIZATION_HEADER)),

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `GET /organizations/{keycloakOrganizationId}` responses now return `members` and `formerMembers` as empty arrays instead of `null` when the caller may not see membership data, matching how every other hidden or empty list in the API behaves.
 - File `downloadUrl` values now make browsers download the file, using its `name`, instead of displaying it.
 
 ## 0.43.0 2026-11-19

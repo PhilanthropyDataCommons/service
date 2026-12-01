@@ -12,8 +12,8 @@ DECLARE
   changemaker_json JSONB := NULL::JSONB;
   data_provider_json JSONB := NULL::JSONB;
   funder_json JSONB := NULL::JSONB;
-  members_json JSONB := NULL::JSONB;
-  former_members_json JSONB := NULL::JSONB;
+  members_json JSONB := '[]'::JSONB;
+  former_members_json JSONB := '[]'::JSONB;
   is_organization_stored BOOLEAN := FALSE;
   is_organization_visible BOOLEAN;
   are_members_visible BOOLEAN;

@@ -123,8 +123,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId,
 				keycloakOrganizationName: null,
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 		});
 
@@ -173,8 +173,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId,
 				keycloakOrganizationName: null,
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 			await agent
 				.get(`/organizations/${keycloakOrganizationIdLackingPerm}`)
@@ -230,8 +230,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId,
 				keycloakOrganizationName: null,
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 			// But I lack view access to this org
 			await agent
@@ -349,8 +349,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
 				keycloakOrganizationName: 'Visibilitydome',
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 
 			const listResponse = await agent
@@ -366,8 +366,8 @@ describe('/organizations', () => {
 						keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
 						keycloakOrganizationName: 'Visibilitydome',
 						disabledAt: null,
-						members: null,
-						formerMembers: null,
+						members: [],
+						formerMembers: [],
 					},
 				],
 				total: 1,

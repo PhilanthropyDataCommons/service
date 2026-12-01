@@ -67,20 +67,6 @@ its `/organizations` endpoints. See
 for how the caches are synchronized from Keycloak, including the
 realm-management roles each sync requires.
 
-## How to Grant or Revoke PDC Data Permissions to Users
-
-To grant or revoke permissions to users, `PUT` or `DELETE` on URLs starting with
-`/users/` respectively. The `userKeycloakUserId` is the one to whom permission
-is granted or revoked. The `permission` is the permission granted or revoked.
-The `changemakerId`, `funderShortCode`, or `dataProviderShortCode` is the entity
-whose data will be granted or revoked the permission.
-
-For example, consider the following call:
-`PUT /users/9f16a4e6-acfe-4048-82dd-d8a2d14effd0/funders/afund/permissions/edit`
-
-PDC interprets this as "Grant the user `9f16a4e6-acfe-4048-82dd-d8a2d14effd0`
-`edit` permission on objects belonging to funder `afund`."
-
 ## Groups and Their Keycloak UUIDs
 
 Groups of PDC users are managed within Keycloak via the [Keycloak organizations]
@@ -150,24 +136,6 @@ organizations and changemakers in the PDC service while leaving the association
 out of Keycloak.
 
 [creating an organization in Keycloak]: https://www.keycloak.org/docs/26.1.0/server_admin/index.html#creating-an-organization
-
-## How to Grant or Revoke PDC Data Permissions to Members of a Group
-
-To grant or revoke permissions to members of a group (a Keycloak organization),
-`PUT` or `DELETE` on URLs starting with `/userGroups/` respectively. The
-`keycloakOrganizationId` is the one to whose members permission is granted or
-revoked. The `permission` is the permission granted or revoked. The
-`changemakerId`, `funderShortCode`, or `dataProviderShortCode` is the entity
-on whose data will be granted or revoked the permission.
-
-For example, consider the following call:
-`PUT /userGroups/06e80ea0-32b7-4716-b031-95d701a88a2/changemakers/42/permissions/manage`
-
-PDC interprets this as "Grant members of the group
-`06e80ea0-32b7-4716-b031-95d701a88a2` `manage` permission on objects belonging
-to changemaker `42`." It may not be the case that changemaker 42 is the group
-mentioned here, it may be that group `06e80ea0-32b7-4716-b031-95d701a88a2` is a
-funder, data provider, or other changemaker entirely.
 
 ## Permission System Overview
 

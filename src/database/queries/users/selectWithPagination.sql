@@ -18,6 +18,26 @@ WITH
 						= auth_context_user_keycloak_user_id(:authContextId)
 						OR :authContextIsAdministrator::boolean
 						OR :authContextCanViewUsersInKeycloak::boolean
+						OR (
+							users.disabled_at IS NULL
+							AND EXISTS (
+								SELECT 1
+								FROM user_organization_memberships
+								WHERE
+									user_organization_memberships.user_keycloak_user_id
+									= users.keycloak_user_id
+									AND user_organization_memberships.disabled_at
+									IS NULL
+									AND user_organization_memberships.organization_keycloak_id
+									IN (
+										SELECT permitted_organization_ids.organization_id
+										FROM permitted_organization_ids(
+											:authContextId,
+											:authContextIsAdministrator
+										)
+									)
+							)
+						)
 					)
 			END
 		GROUP BY users.keycloak_user_id

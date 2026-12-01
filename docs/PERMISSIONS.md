@@ -326,52 +326,52 @@ combinations, only those listed below affect access control.
 Permissions granted against a funder (using the funder's `shortCode` as the
 context key).
 
-| Verb   | Scope              | What It Enables                                                                  |
-| ------ | ------------------ | -------------------------------------------------------------------------------- |
-| view   | funder             | View the funder in full, including its non-public attributes                     |
-| view   | opportunity        | View the funder's opportunities                                                  |
-|        |                    | View bulk upload tasks associated with the funder's opportunities                |
-| view   | applicationForm    | View application forms (and their fields) for the funder's opportunities         |
-| view   | proposal           | View proposals associated with the funder's opportunities                        |
-|        |                    | View proposal versions associated with the funder's opportunities                |
-|        |                    | View changemaker-proposal associations for the funder's proposals                |
-| view   | proposalFieldValue | View proposal field values for the funder's proposals                            |
-| create | opportunity        | Create opportunities for the funder                                              |
-| create | proposal           | Create proposals for the funder's opportunities                                  |
-|        |                    | Create bulk upload tasks for the funder's opportunities                          |
-| edit   | applicationForm    | Create application forms for the funder's opportunities, and update their fields |
-| edit   | funder             | Create changemaker-proposal associations                                         |
-| edit   | proposal           | Create proposal versions for the funder's proposals                              |
-| view   | source             | View the funder's sources                                                        |
-| create | source             | Create sources associated with the funder                                        |
-| edit   | source             | Update the funder's sources                                                      |
-| view   | terminologySet     | View the funder's terminology sets                                               |
-| edit   | terminologySet     | Create or update terminology sets owned by the funder                            |
-| manage | funder             | View, send, and respond to funder collaborative invitations                      |
+| Verb   | Scope              | What It Enables                                                                                                                      |
+| ------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| view   | funder             | View the funder in full, including its non-public attributes, its linked organization, and that organization's active cached members |
+| view   | opportunity        | View the funder's opportunities                                                                                                      |
+|        |                    | View bulk upload tasks associated with the funder's opportunities                                                                    |
+| view   | applicationForm    | View application forms (and their fields) for the funder's opportunities                                                             |
+| view   | proposal           | View proposals associated with the funder's opportunities                                                                            |
+|        |                    | View proposal versions associated with the funder's opportunities                                                                    |
+|        |                    | View changemaker-proposal associations for the funder's proposals                                                                    |
+| view   | proposalFieldValue | View proposal field values for the funder's proposals                                                                                |
+| create | opportunity        | Create opportunities for the funder                                                                                                  |
+| create | proposal           | Create proposals for the funder's opportunities                                                                                      |
+|        |                    | Create bulk upload tasks for the funder's opportunities                                                                              |
+| edit   | applicationForm    | Create application forms for the funder's opportunities, and update their fields                                                     |
+| edit   | funder             | Create changemaker-proposal associations                                                                                             |
+| edit   | proposal           | Create proposal versions for the funder's proposals                                                                                  |
+| view   | source             | View the funder's sources                                                                                                            |
+| create | source             | Create sources associated with the funder                                                                                            |
+| edit   | source             | Update the funder's sources                                                                                                          |
+| view   | terminologySet     | View the funder's terminology sets                                                                                                   |
+| edit   | terminologySet     | Create or update terminology sets owned by the funder                                                                                |
+| manage | funder             | View, send, and respond to funder collaborative invitations                                                                          |
 
 ### Changemaker Permissions
 
 Permissions granted against a changemaker (using the changemaker's `id` as the
 context key).
 
-| Verb   | Scope                 | What It Enables                                                   |
-| ------ | --------------------- | ----------------------------------------------------------------- |
-| view   | changemaker           | View the changemaker in full, including its non-public attributes |
-| view   | changemakerFieldValue | View the changemaker's field values                               |
-| create | changemakerFieldValue | Create field values for the changemaker                           |
-| view   | proposal              | View proposals associated with the changemaker                    |
-|        |                       | View proposal versions associated with the changemaker            |
-|        |                       | View changemaker-proposal associations for the changemaker        |
-| view   | proposalFieldValue    | View proposal field values for the changemaker's proposals        |
-| edit   | proposal              | Create proposal versions for the changemaker's proposals          |
-| view   | source                | View the changemaker's sources                                    |
-| create | source                | Create sources associated with the changemaker                    |
-| edit   | source                | Update the changemaker's sources                                  |
-| view   | initiative            | View the changemaker's initiatives                                |
-| edit   | initiative            | Create or update initiatives owned by the changemaker             |
-| view   | initiativeFieldValue  | View field values of the changemaker's initiatives                |
-| create | initiativeFieldValue  | Create field values for the changemaker's initiatives             |
-| edit   | initiativeFieldValue  | Update field values of the changemaker's initiatives              |
+| Verb   | Scope                 | What It Enables                                                                                                                           |
+| ------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| view   | changemaker           | View the changemaker in full, including its non-public attributes, its linked organization, and that organization's active cached members |
+| view   | changemakerFieldValue | View the changemaker's field values                                                                                                       |
+| create | changemakerFieldValue | Create field values for the changemaker                                                                                                   |
+| view   | proposal              | View proposals associated with the changemaker                                                                                            |
+|        |                       | View proposal versions associated with the changemaker                                                                                    |
+|        |                       | View changemaker-proposal associations for the changemaker                                                                                |
+| view   | proposalFieldValue    | View proposal field values for the changemaker's proposals                                                                                |
+| edit   | proposal              | Create proposal versions for the changemaker's proposals                                                                                  |
+| view   | source                | View the changemaker's sources                                                                                                            |
+| create | source                | Create sources associated with the changemaker                                                                                            |
+| edit   | source                | Update the changemaker's sources                                                                                                          |
+| view   | initiative            | View the changemaker's initiatives                                                                                                        |
+| edit   | initiative            | Create or update initiatives owned by the changemaker                                                                                     |
+| view   | initiativeFieldValue  | View field values of the changemaker's initiatives                                                                                        |
+| create | initiativeFieldValue  | Create field values for the changemaker's initiatives                                                                                     |
+| edit   | initiativeFieldValue  | Update field values of the changemaker's initiatives                                                                                      |
 
 ### Opportunity Permissions
 
@@ -544,12 +544,12 @@ Permissions to view changemaker field values can be granted in two ways:
 Permissions granted against a data provider (using the data provider's
 `shortCode` as the context key).
 
-| Verb   | Scope        | What It Enables                                                     |
-| ------ | ------------ | ------------------------------------------------------------------- |
-| view   | dataProvider | View the data provider in full, including its non-public attributes |
-| view   | source       | View the data provider's sources                                    |
-| create | source       | Create sources associated with the data provider                    |
-| edit   | source       | Update the data provider's sources                                  |
+| Verb   | Scope        | What It Enables                                                                                                                             |
+| ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| view   | dataProvider | View the data provider in full, including its non-public attributes, its linked organization, and that organization's active cached members |
+| view   | source       | View the data provider's sources                                                                                                            |
+| create | source       | Create sources associated with the data provider                                                                                            |
+| edit   | source       | Update the data provider's sources                                                                                                          |
 
 ### Source Permissions
 

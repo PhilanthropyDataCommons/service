@@ -1517,6 +1517,74 @@ describe('/changemakers', () => {
 			await request(app).post('/changemakers').expect(401);
 		});
 
+		it('returns 403 when a non-member links an unrelated organization', async () => {
+			await request(app)
+				.post('/changemakers')
+				.type('application/json')
+				.set(authHeader)
+				.send({
+					taxId: '12-3456789',
+					name: 'Usurped Org Changemaker',
+					keycloakOrganizationId: stringToKeycloakId(
+						'9f16a4e6-acfe-4048-82dd-d8a2d14effd0',
+					),
+				})
+				.expect(403);
+		});
+
+		it('creates a changemaker linked to an organization the caller belongs to', async () => {
+			await request(app)
+				.post('/changemakers')
+				.type('application/json')
+				.set(authHeader)
+				.send({
+					taxId: '12-3456789',
+					name: 'Member Org Changemaker',
+					keycloakOrganizationId: stringToKeycloakId(mockOrgId),
+				})
+				.expect(201);
+		});
+
+		it('creates a changemaker linked to any organization for administrators', async () => {
+			await request(app)
+				.post('/changemakers')
+				.type('application/json')
+				.set(adminUserAuthHeader)
+				.send({
+					taxId: '98-7654321',
+					name: 'Admin Linked Changemaker',
+					keycloakOrganizationId: stringToKeycloakId(
+						'9f16a4e6-acfe-4048-82dd-d8a2d14effd0',
+					),
+				})
+				.expect(201);
+		});
+
+		it('returns 403 when a non-member re-asserts an organization link', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const changemaker = await createTestChangemaker(
+				db,
+				systemUserAuthContext,
+				{
+					keycloakOrganizationId: stringToKeycloakId(
+						'9f16a4e6-acfe-4048-82dd-d8a2d14effd0',
+					),
+				},
+			);
+			await request(app)
+				.patch(`/changemakers/${changemaker.id}`)
+				.type('application/json')
+				.set(authHeader)
+				.send({
+					keycloakOrganizationId: stringToKeycloakId(
+						'9f16a4e6-acfe-4048-82dd-d8a2d14effd0',
+					),
+				})
+				.expect(403);
+		});
+
 		it('creates exactly one changemaker', async () => {
 			const db = getDatabase();
 			const before = await loadTableMetrics(db, 'changemakers');

@@ -8,6 +8,13 @@ WITH
 				:authContextCanViewOrganizationsInKeycloak::boolean,
 				false
 			)
+			OR organizations.keycloak_organization_id IN (
+				SELECT permitted_organization_ids.organization_id
+				FROM permitted_organization_ids(
+					:authContextId,
+					:authContextIsAdministrator
+				)
+			)
 	),
 
 	entry_count AS (

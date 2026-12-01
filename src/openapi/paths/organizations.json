@@ -2,7 +2,7 @@
 	"get": {
 		"operationId": "getOrganizations",
 		"summary": "Gets a list of organizations as cached from Keycloak.",
-		"description": "Returns the cached Keycloak organizations, each including its role bundle (changemaker, data provider, and/or funder) and its current cached members. The caller's JWT must carry the PDC-service `pdc-admin` realm role or at least one of the Keycloak `realm-management` organization-visibility roles (`view-organizations`, `manage-organizations`, or `manage-realm`).",
+		"description": "Returns the cached Keycloak organizations the caller can see, with their linked entities, names, and cached members; [see the full rules](https://philanthropydatacommons.org/user_and_org_data_synchronization#getting-users-and-organizations).",
 		"tags": ["Organizations"],
 		"security": [
 			{

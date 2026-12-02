@@ -24,14 +24,14 @@ WITH
 	page AS (
 		SELECT candidate_entries.*
 		FROM candidate_entries
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, short_code ASC
 		LIMIT :limit OFFSET :offset
 	),
 
 	paginated_entries AS (
 		SELECT base_field_to_json(page.*::base_fields) AS object
 		FROM page
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, short_code ASC
 	)
 
 SELECT

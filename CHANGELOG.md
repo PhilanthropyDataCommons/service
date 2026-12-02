@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - File `downloadUrl` values now make browsers download the file, using its `name`, instead of displaying it.
 - `POST /changemakers` and `PATCH /changemakers/{changemakerId}` now accept a `keycloakOrganizationId` only from administrators, from members of that organization (per the JWT `organizations` claim), or when unset. Arbitrary organization links would have exposed the linked organization's name and active cached members through the new visibility.
 
+### Fixed
+
+- `GET /baseFields` now orders base fields that share a creation time by `shortCode`, so paging through them no longer repeats or skips entries.
+
 ## 0.43.0 2026-11-19
 
 ### Added

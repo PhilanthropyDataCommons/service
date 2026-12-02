@@ -3,7 +3,7 @@ import {
 	isCopyBaseFieldsJobPayload,
 	TaskStatus,
 } from '../types';
-import { FIRST_PAGE_INDEX, MAX_INT32, SINGLE_STEP } from '../constants';
+import { FIRST_PAGE_INDEX, MAX_PAGE_SIZE, SINGLE_STEP } from '../constants';
 import { getDatabase } from '../database/db';
 import {
 	createOrUpdateBaseField,
@@ -24,7 +24,7 @@ const fetchBaseFieldBundleFromRemote = async (
 ): Promise<Bundle<BaseField>> => {
 	const parameters = new URLSearchParams({
 		_page: String(page),
-		_count: String(MAX_INT32),
+		_count: String(MAX_PAGE_SIZE),
 	});
 	const response = await fetch(
 		`${pdcApiUrl}/baseFields?${parameters.toString()}`,

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /organizations/{keycloakOrganizationId}` now returns the organization's cached active members to callers that see the organization through the `organizations` claim or through `view` (or `manage`) on a linked entity. `formerMembers` stays limited to administrators and to callers that carry both an organization and a user `realm-management` role.
 - `GET /users` now also returns active users that hold a live membership in an organization listed in the caller's JWT `organizations` claim, or in an organization linked to a changemaker, funder, or data provider on which the caller holds `view` (or `manage`).
 - `GET /organizations/{keycloakOrganizationId}` responses now return `members` and `formerMembers` as empty arrays instead of `null` when the caller may not see membership data, matching how every other hidden or empty list in the API behaves.
+- The `_count` pagination parameter now has a maximum of 1000 on every paginated endpoint; requests asking for more are rejected with a 400 response.
 - File `downloadUrl` values now make browsers download the file, using its `name`, instead of displaying it.
 - `POST /changemakers` and `PATCH /changemakers/{changemakerId}` now accept a `keycloakOrganizationId` only from administrators, from members of that organization (per the JWT `organizations` claim), or when unset. Arbitrary organization links would have exposed the linked organization's name and active cached members through the new visibility.
 

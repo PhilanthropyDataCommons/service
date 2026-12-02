@@ -122,7 +122,7 @@ describe('fetchBaseFieldsFromRemote', () => {
 	it('should throw an error if the http request to the synchronization url fails', async () => {
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.replyWithError('nobody here but us chickens');
 
 		await expect(
@@ -135,7 +135,7 @@ describe('fetchBaseFieldsFromRemote', () => {
 	it('should throw an error if the http request to the synchronization url succeeds, but the data recieved is not valid json', async () => {
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, 'nobody here but us chickens');
 
 		await expect(
@@ -148,7 +148,7 @@ describe('fetchBaseFieldsFromRemote', () => {
 	it('should throw an error if the http request to the synchronization url succeeds, provides valid json, but the entries are not base fields', async () => {
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, {
 				entries: [
 					{
@@ -171,12 +171,48 @@ describe('fetchBaseFieldsFromRemote', () => {
 	it('should resolve a valid response', async () => {
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: mockBaseFields, total: mockBaseFields.length });
 
 		await expect(
 			fetchBaseFieldsFromRemote(MOCK_API_URL, getMockJobHelpers().logger),
 		).resolves.toEqual(mockBaseFields);
+
+		expect(request.isDone()).toEqual(true);
+	});
+	it('should fetch every page when the remote has more base fields than fit in one page', async () => {
+		const firstPageRequest = nock(MOCK_API_URL)
+			.get('/baseFields')
+			.query({ _page: '1', _count: String(MAX_INT32) })
+			.reply(200, {
+				entries: [mockFirstNameBaseField],
+				total: mockBaseFields.length,
+			});
+		const secondPageRequest = nock(MOCK_API_URL)
+			.get('/baseFields')
+			.query({ _page: '2', _count: String(MAX_INT32) })
+			.reply(200, {
+				entries: [mockLastNameBaseField],
+				total: mockBaseFields.length,
+			});
+
+		await expect(
+			fetchBaseFieldsFromRemote(MOCK_API_URL, getMockJobHelpers().logger),
+		).resolves.toEqual(mockBaseFields);
+
+		expect(firstPageRequest.isDone()).toEqual(true);
+		expect(secondPageRequest.isDone()).toEqual(true);
+	});
+
+	it('should stop fetching when the remote returns an empty page', async () => {
+		const request = nock(MOCK_API_URL)
+			.get('/baseFields')
+			.query({ _page: '1', _count: String(MAX_INT32) })
+			.reply(200, { entries: [], total: mockBaseFields.length });
+
+		await expect(
+			fetchBaseFieldsFromRemote(MOCK_API_URL, getMockJobHelpers().logger),
+		).resolves.toEqual([]);
 
 		expect(request.isDone()).toEqual(true);
 	});
@@ -200,7 +236,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: mockBaseFields, total: mockBaseFields.length });
 
 		await copyBaseFields(
@@ -231,7 +267,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(404, 'page not found');
 
 		await copyBaseFields(
@@ -262,7 +298,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, {
 				entries: [
 					{
@@ -305,7 +341,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: [], total: 0 });
 
 		await copyBaseFields(
@@ -342,7 +378,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, {
 				entries: [
 					{
@@ -430,7 +466,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: mockBaseFields, total: mockBaseFields.length });
 
 		await copyBaseFields(
@@ -497,7 +533,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: [mockRemoteBaseField], total: 1 });
 
 		await copyBaseFields(
@@ -576,7 +612,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, {
 				entries: [mockRemoteBaseField, mockFirstNameBaseField],
 				total: 2,
@@ -674,7 +710,7 @@ describe('copyBaseFields', () => {
 
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, {
 				entries: [mockFirstNameBaseFieldWithNoLocalizations],
 				total: 1,
@@ -752,7 +788,7 @@ describe('copyBaseFields', () => {
 
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: [mockFirstNameBaseField], total: 1 });
 
 		const systemUser = await loadSystemUser(db, null);
@@ -835,7 +871,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: mockBaseFields, total: mockBaseFields.length });
 
 		await copyBaseFields(
@@ -882,7 +918,7 @@ describe('copyBaseFields', () => {
 		);
 		const request = nock(MOCK_API_URL)
 			.get('/baseFields')
-			.query({ _count: String(MAX_INT32) })
+			.query({ _page: '1', _count: String(MAX_INT32) })
 			.reply(200, { entries: [mockFirstNameBaseField], total: 1 });
 
 		await copyBaseFields(

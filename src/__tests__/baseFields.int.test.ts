@@ -285,6 +285,16 @@ describe('/baseFields', () => {
 			});
 		});
 
+		it('returns 400 when _count exceeds the maximum page size', async () => {
+			const result = await request(app)
+				.get('/baseFields?_count=1001')
+				.expect(400);
+			expect(result.body).toMatchObject({
+				name: 'InputValidationError',
+				details: expectArray(),
+			});
+		});
+
 		it('paginates with _page and _count', async () => {
 			const db = getDatabase();
 			await createTestBaseFields(db, {

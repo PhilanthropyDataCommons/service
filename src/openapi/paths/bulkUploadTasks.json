@@ -83,6 +83,9 @@
 			"413": {
 				"$ref": "../components/responses/ContentTooLarge.json"
 			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
+			},
 			"422": {
 				"$ref": "../components/responses/UnprocessableEntity.json",
 				"description": "A referenced file does not exist or is not owned by the authenticated user."

@@ -27,4 +27,23 @@ describe('request body parsing', () => {
 			.send({ label: 'x'.repeat(200_000) })
 			.expect(413);
 	});
+
+	it('returns 415 unsupported media type when the body charset is unsupported', async () => {
+		await agent
+			.post('/sources')
+			.set('Content-Type', 'application/json; charset=latin1')
+			.set(adminUserAuthHeader)
+			.send('{"label": "Example Corp"}')
+			.expect(415);
+	});
+
+	it('returns 415 unsupported media type when the body content encoding is unsupported', async () => {
+		await agent
+			.post('/sources')
+			.type('application/json')
+			.set('Content-Encoding', 'bogus')
+			.set(adminUserAuthHeader)
+			.send('{"label": "Example Corp"}')
+			.expect(415);
+	});
 });

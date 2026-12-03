@@ -90,6 +90,9 @@
 			"413": {
 				"$ref": "../components/responses/ContentTooLarge.json"
 			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
+			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"
 			}

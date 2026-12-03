@@ -9,6 +9,7 @@ enum BodyParserErrorType {
 	ENCODING_UNSUPPORTED = 'encoding.unsupported',
 	ENTITY_PARSE_FAILED = 'entity.parse.failed',
 	ENTITY_TOO_LARGE = 'entity.too.large',
+	REQUEST_ABORTED = 'request.aborted',
 }
 
 interface BodyParserError {

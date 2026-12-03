@@ -170,6 +170,41 @@ describe('errorHandler', () => {
 		expect(mockedCaptureException).not.toHaveBeenCalled();
 	});
 
+	it('should send 415 when the request body charset is unsupported', () => {
+		const err = Object.assign(new Error('unsupported charset "LATIN1"'), {
+			type: 'charset.unsupported',
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = jest.fn().mockReturnValue(res);
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(415);
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
+	it('should send 415 when the request body content encoding is unsupported', () => {
+		const err = Object.assign(
+			new Error('unsupported content encoding "bogus"'),
+			{
+				type: 'encoding.unsupported',
+			},
+		);
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = jest.fn().mockReturnValue(res);
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(415);
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
 	it('should report server errors to Sentry', () => {
 		const err = new Error('Something unexpected happened');
 		const req = getMockRequest();

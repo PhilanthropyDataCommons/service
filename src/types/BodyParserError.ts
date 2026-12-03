@@ -5,6 +5,8 @@ import type { JSONSchemaType } from 'ajv';
 // express.json() but does not export the error types it documents.
 // See: https://github.com/expressjs/body-parser#errors
 enum BodyParserErrorType {
+	CHARSET_UNSUPPORTED = 'charset.unsupported',
+	ENCODING_UNSUPPORTED = 'encoding.unsupported',
 	ENTITY_PARSE_FAILED = 'entity.parse.failed',
 	ENTITY_TOO_LARGE = 'entity.too.large',
 }

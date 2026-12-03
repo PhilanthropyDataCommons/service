@@ -107,6 +107,9 @@
 			"413": {
 				"$ref": "../components/responses/ContentTooLarge.json"
 			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
+			},
 			"422": {
 				"$ref": "../components/responses/UnprocessableEntity.json",
 				"description": "The base field is an organization-category field, or the base field is forbidden."

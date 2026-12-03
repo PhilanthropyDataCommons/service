@@ -84,6 +84,9 @@
 			"413": {
 				"$ref": "../components/responses/ContentTooLarge.json"
 			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
+			},
 			"422": {
 				"$ref": "../components/responses/UnprocessableEntity.json",
 				"description": "The application form references a base field that does not exist in the database."

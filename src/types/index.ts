@@ -5,6 +5,7 @@ export * from './BaseField';
 export * from './BaseFieldLocalization';
 export * from './BaseFieldsCopyTask';
 export * from './BaseFieldSensitivityClassificationArray';
+export * from './BodyParserError';
 export * from './BulkUploadLog';
 export * from './BulkUploadTask';
 export * from './Bundle';

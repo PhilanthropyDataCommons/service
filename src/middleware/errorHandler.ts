@@ -11,7 +11,12 @@ import {
 	UnauthorizedError,
 	UnprocessableEntityError,
 } from '../errors';
-import { isTinyPgErrorWithQueryContext, PostgresErrorCode } from '../types';
+import {
+	BodyParserErrorType,
+	isBodyParserError,
+	isTinyPgErrorWithQueryContext,
+	PostgresErrorCode,
+} from '../types';
 import { getLogger } from '../logger';
 import type { NextFunction, Request, Response } from 'express';
 
@@ -73,9 +78,21 @@ const isJwksRsaRateLimitError = (error: unknown): boolean =>
 	typeof error === 'string' &&
 	error.includes('exceeds maximum tokens per interval');
 
+const HTTP_STATUS_CODE_FOR_BODY_PARSER_ERROR_TYPE: Record<
+	BodyParserErrorType,
+	number
+> = {
+	[BodyParserErrorType.ENTITY_PARSE_FAILED]:
+		HTTP_STATUS.CLIENT_ERROR.BAD_REQUEST,
+};
+
 const getHttpStatusCodeForError = (error: unknown): number => {
 	if (error instanceof DatabaseError) {
 		return getHttpStatusCodeFromDatabaseError(error);
+	}
+
+	if (isBodyParserError(error)) {
+		return HTTP_STATUS_CODE_FOR_BODY_PARSER_ERROR_TYPE[error.type];
 	}
 
 	if (isJwksRsaRateLimitError(error)) {

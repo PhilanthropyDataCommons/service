@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - File `downloadUrl` values now make browsers download the file, using its `name`, instead of displaying it.
 
+### Fixed
+
+- Request bodies that are not valid JSON now receive a 400 response instead of a 500.
+
 ## 0.43.0 2026-11-19
 
 ### Added

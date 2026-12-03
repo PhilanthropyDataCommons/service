@@ -3,7 +3,7 @@ import {
 	isCopyBaseFieldsJobPayload,
 	TaskStatus,
 } from '../types';
-import { MAX_INT32 } from '../constants';
+import { SINGLE_STEP } from '../constants';
 import { getDatabase } from '../database/db';
 import {
 	createOrUpdateBaseField,
@@ -12,41 +12,85 @@ import {
 	updateBaseFieldsCopyTask,
 } from '../database/operations';
 import { allNoLeaks } from '../promises';
-import type { BaseField } from '../types';
+import { isEmpty } from '../arrays';
+import type { BaseField, Bundle } from '../types';
 import type { JobHelpers, Logger as GraphileLogger } from 'graphile-worker';
 import type { TinyPg } from 'tinypg';
+
+const FIRST_PAGE = 1;
+const REMOTE_BASE_FIELDS_PAGE_SIZE = 1000;
+
+const fetchBaseFieldBundleFromRemote = async (
+	pdcApiUrl: string,
+	page: number,
+	graphileLogger: GraphileLogger,
+): Promise<Bundle<BaseField>> => {
+	const response = await fetch(
+		`${pdcApiUrl}/baseFields?_page=${page}&_count=${REMOTE_BASE_FIELDS_PAGE_SIZE}`,
+	);
+
+	if (!response.ok) {
+		graphileLogger.error(
+			'Failed to fetch base fields from remote PDC instance',
+			{
+				status: response.status,
+				statusText: response.statusText,
+			},
+		);
+		throw new Error(
+			`Failed to fetch base fields: ${response.status} ${response.statusText}`,
+		);
+	}
+
+	const payload: unknown = await response.json();
+
+	if (!isBaseFieldBundle(payload)) {
+		graphileLogger.error(
+			'Invalid basefield data received from remote PDC instance',
+			{ errors: isBaseFieldBundle.errors ?? [], payload },
+		);
+		throw new Error('Invalid data received from remote PDC instance');
+	}
+
+	return payload;
+};
+
+const fetchBaseFieldsFromRemoteStartingAt = async (
+	pdcApiUrl: string,
+	page: number,
+	baseFields: BaseField[],
+	graphileLogger: GraphileLogger,
+): Promise<void> => {
+	const { entries, total } = await fetchBaseFieldBundleFromRemote(
+		pdcApiUrl,
+		page,
+		graphileLogger,
+	);
+	baseFields.push(...entries);
+	if (isEmpty(entries) || baseFields.length >= total) {
+		return;
+	}
+	await fetchBaseFieldsFromRemoteStartingAt(
+		pdcApiUrl,
+		page + SINGLE_STEP,
+		baseFields,
+		graphileLogger,
+	);
+};
 
 export const fetchBaseFieldsFromRemote = async (
 	pdcApiUrl: string,
 	graphileLogger: GraphileLogger,
 ): Promise<BaseField[]> => {
 	try {
-		const response = await fetch(`${pdcApiUrl}/baseFields?_count=${MAX_INT32}`);
-
-		if (!response.ok) {
-			graphileLogger.error(
-				'Failed to fetch base fields from remote PDC instance',
-				{
-					status: response.status,
-					statusText: response.statusText,
-				},
-			);
-			throw new Error(
-				`Failed to fetch base fields: ${response.status} ${response.statusText}`,
-			);
-		}
-
-		const payload: unknown = await response.json();
-
-		if (!isBaseFieldBundle(payload)) {
-			graphileLogger.error(
-				'Invalid basefield data received from remote PDC instance',
-				{ errors: isBaseFieldBundle.errors ?? [], payload },
-			);
-			throw new Error('Invalid data received from remote PDC instance');
-		}
-
-		return payload.entries;
+		const baseFields: BaseField[] = [];
+		await fetchBaseFieldsFromRemoteStartingAt(
+			pdcApiUrl,
+			FIRST_PAGE,
+			baseFields,
+			graphileLogger,
+		);
+		return baseFields;
 	} catch (err) {
 		graphileLogger.error(
 			'Error fetching base fields from remote PDC instance',

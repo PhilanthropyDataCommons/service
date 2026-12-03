@@ -13,7 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The `_count` pagination parameter now has a maximum of 1000 on every paginated endpoint; requests asking for more are rejected with a 400 response.
 - File `downloadUrl` values now make browsers download the file, using its `name`, instead of displaying it.
+
+### Fixed
+
+- `GET /baseFields` now orders base fields that share a creation time by `shortCode`, so paging through them no longer repeats or skips entries.
 
 ## 0.43.0 2026-11-19
 

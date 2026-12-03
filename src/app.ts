@@ -2,6 +2,7 @@ import path from 'node:path';
 import express from 'express';
 import pinoHttp from 'pino-http';
 import cors from 'cors';
+import { REQUEST_BODY_SIZE_LIMIT } from './constants';
 import { rootRouter } from './routers';
 import {
 	errorHandler,
@@ -23,7 +24,7 @@ app.use(
 	}),
 );
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.json({ limit: REQUEST_BODY_SIZE_LIMIT }));
 app.use('/static', express.static(path.join(__dirname, 'public')));
 app.use('/', rootRouter);
 app.use(errorHandler);

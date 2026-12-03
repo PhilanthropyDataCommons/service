@@ -6,6 +6,7 @@ import type { JSONSchemaType } from 'ajv';
 // See: https://github.com/expressjs/body-parser#errors
 enum BodyParserErrorType {
 	ENTITY_PARSE_FAILED = 'entity.parse.failed',
+	ENTITY_TOO_LARGE = 'entity.too.large',
 }
 
 interface BodyParserError {

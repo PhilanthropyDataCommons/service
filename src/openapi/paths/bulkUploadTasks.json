@@ -80,6 +80,9 @@
 			"404": {
 				"$ref": "../components/responses/NotFound.json"
 			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
 			"422": {
 				"$ref": "../components/responses/UnprocessableEntity.json",
 				"description": "A referenced file does not exist or is not owned by the authenticated user."

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Request bodies with an unsupported charset or content encoding now receive a 415 response instead of a 500.
 - Request bodies that do not match their `Content-Length` header now receive a 400 response instead of a 500.
 - Form-encoded request bodies with too many parameters now receive a 413 response instead of a 500.
+- Form-encoded request bodies nested too deeply now receive a 400 response instead of a 500.
 
 ## 0.43.0 2026-11-19
 

@@ -240,6 +240,22 @@ describe('errorHandler', () => {
 		expect(mockedCaptureException).not.toHaveBeenCalled();
 	});
 
+	it('should send 413 when a form body has too many parameters', () => {
+		const err = Object.assign(new Error('too many parameters'), {
+			type: 'parameters.too.many',
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = jest.fn().mockReturnValue(res);
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(413);
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
 	it('should report server errors to Sentry', () => {
 		const err = new Error('Something unexpected happened');
 		const req = getMockRequest();

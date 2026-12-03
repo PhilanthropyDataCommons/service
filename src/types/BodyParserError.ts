@@ -2,13 +2,15 @@ import { ajv } from '../ajv';
 import type { JSONSchemaType } from 'ajv';
 
 // This type is defined to fill a type void in body-parser, which provides
-// express.json() but does not export the error types it documents.
+// express.json() and express.urlencoded() but does not export the error types
+// it documents.
 // See: https://github.com/expressjs/body-parser#errors
 enum BodyParserErrorType {
 	CHARSET_UNSUPPORTED = 'charset.unsupported',
 	ENCODING_UNSUPPORTED = 'encoding.unsupported',
 	ENTITY_PARSE_FAILED = 'entity.parse.failed',
 	ENTITY_TOO_LARGE = 'entity.too.large',
+	PARAMETERS_TOO_MANY = 'parameters.too.many',
 	REQUEST_ABORTED = 'request.aborted',
 	REQUEST_SIZE_INVALID = 'request.size.invalid',
 }

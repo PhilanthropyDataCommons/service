@@ -46,4 +46,13 @@ describe('request body parsing', () => {
 			.send('{"label": "Example Corp"}')
 			.expect(415);
 	});
+
+	it('returns 413 content too large when a form body has too many parameters', async () => {
+		await agent
+			.post('/sources')
+			.type('form')
+			.set(adminUserAuthHeader)
+			.send(Array.from({ length: 1001 }, (_, i) => `p${i}=1`).join('&'))
+			.expect(413);
+	});
 });

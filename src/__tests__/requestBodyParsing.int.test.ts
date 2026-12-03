@@ -18,4 +18,13 @@ describe('request body parsing', () => {
 			details: expectArray(),
 		});
 	});
+
+	it('returns 413 content too large when the body exceeds the size limit', async () => {
+		await agent
+			.post('/sources')
+			.type('application/json')
+			.set(adminUserAuthHeader)
+			.send({ label: 'x'.repeat(200_000) })
+			.expect(413);
+	});
 });

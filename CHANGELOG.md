@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Request bodies that are not valid JSON now receive a 400 response instead of a 500.
+- Request bodies that exceed the size limit now receive a 413 response instead of a 500.
 
 ## 0.43.0 2026-11-19
 

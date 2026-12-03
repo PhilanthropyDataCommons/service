@@ -104,6 +104,9 @@
 				"$ref": "../components/responses/NotFound.json",
 				"description": "The initiative, base field, or source could not be found, or the caller may not view it."
 			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
 			"422": {
 				"$ref": "../components/responses/UnprocessableEntity.json",
 				"description": "The base field is an organization-category field, or the base field is forbidden."

@@ -1,0 +1,10 @@
+{
+	"description": "The request body exceeds the size limit.",
+	"content": {
+		"application/json": {
+			"schema": {
+				"$ref": "../schemas/PdcError.json"
+			}
+		}
+	}
+}

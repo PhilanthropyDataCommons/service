@@ -120,6 +120,9 @@
 				"$ref": "../components/responses/NotFound.json",
 				"description": "The initiative field value or source could not be found, or the caller may not view it."
 			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"
 			}

@@ -67,6 +67,9 @@
 			},
 			"403": {
 				"$ref": "../components/responses/Forbidden.json"
+			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
 			}
 		}
 	}

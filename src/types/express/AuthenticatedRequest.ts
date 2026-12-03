@@ -287,9 +287,13 @@ const getScopeFromRequest = (req: Request): string | null =>
 
 const getKeycloakOrganizationIdsFromRequest = (req: Request): KeycloakId[] =>
 	isObjectWithAuthWithOrganizations(req)
-		? Object.values(req.auth.organizations).map(
-				(organization) => organization.id,
-			)
+		? [
+				...new Set(
+					Object.values(req.auth.organizations).map(
+						(organization) => organization.id,
+					),
+				),
+			]
 		: [];
 
 const getJwtExpFromRequest = (req: Request): number | null =>

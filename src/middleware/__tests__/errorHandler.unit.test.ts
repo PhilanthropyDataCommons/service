@@ -256,6 +256,22 @@ describe('errorHandler', () => {
 		expect(mockedCaptureException).not.toHaveBeenCalled();
 	});
 
+	it('should send 400 when a form body is nested too deeply', () => {
+		const err = Object.assign(new Error('The input exceeded the depth'), {
+			type: 'querystring.parse.rangeError',
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = jest.fn().mockReturnValue(res);
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(400);
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
 	it('should report server errors to Sentry', () => {
 		const err = new Error('Something unexpected happened');
 		const req = getMockRequest();

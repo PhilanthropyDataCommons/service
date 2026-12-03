@@ -55,4 +55,13 @@ describe('request body parsing', () => {
 			.send(Array.from({ length: 1001 }, (_, i) => `p${i}=1`).join('&'))
 			.expect(413);
 	});
+
+	it('returns 400 bad request when a form body is nested too deeply', async () => {
+		await agent
+			.post('/sources')
+			.type('form')
+			.set(adminUserAuthHeader)
+			.send(`label${'[a]'.repeat(40)}=Example`)
+			.expect(400);
+	});
 });

@@ -154,6 +154,22 @@ describe('errorHandler', () => {
 		expect(mockedCaptureException).not.toHaveBeenCalled();
 	});
 
+	it('should send 413 when the request body is too large', () => {
+		const err = Object.assign(new Error('request entity too large'), {
+			type: 'entity.too.large',
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = jest.fn().mockReturnValue(res);
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(413);
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
 	it('should report server errors to Sentry', () => {
 		const err = new Error('Something unexpected happened');
 		const req = getMockRequest();

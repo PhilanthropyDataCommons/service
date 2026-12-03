@@ -120,6 +120,9 @@
 			"404": {
 				"$ref": "../components/responses/NotFound.json"
 			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"
 			}

@@ -84,6 +84,8 @@ const HTTP_STATUS_CODE_FOR_BODY_PARSER_ERROR_TYPE: Record<
 > = {
 	[BodyParserErrorType.ENTITY_PARSE_FAILED]:
 		HTTP_STATUS.CLIENT_ERROR.BAD_REQUEST,
+	[BodyParserErrorType.ENTITY_TOO_LARGE]:
+		HTTP_STATUS.CLIENT_ERROR.CONTENT_TOO_LARGE,
 };
 
 const getHttpStatusCodeForError = (error: unknown): number => {

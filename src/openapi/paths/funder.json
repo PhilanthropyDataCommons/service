@@ -92,6 +92,9 @@
 					}
 				}
 			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
 			"401": {
 				"$ref": "../components/responses/Unauthorized.json"
 			},

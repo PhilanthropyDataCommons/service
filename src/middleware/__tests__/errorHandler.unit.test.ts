@@ -138,6 +138,22 @@ describe('errorHandler', () => {
 		);
 	});
 
+	it('should send 400 when the request body is not valid JSON', () => {
+		const err = Object.assign(new SyntaxError('Unexpected end of JSON input'), {
+			type: 'entity.parse.failed',
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = jest.fn().mockReturnValue(res);
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(400);
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
 	it('should report server errors to Sentry', () => {
 		const err = new Error('Something unexpected happened');
 		const req = getMockRequest();

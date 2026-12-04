@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { v4 as uuidv4 } from 'uuid';
 import { app } from '../app';
 import {
 	getDatabase,
@@ -123,8 +124,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId,
 				keycloakOrganizationName: null,
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 		});
 
@@ -173,8 +174,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId,
 				keycloakOrganizationName: null,
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 			await agent
 				.get(`/organizations/${keycloakOrganizationIdLackingPerm}`)
@@ -230,8 +231,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId,
 				keycloakOrganizationName: null,
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 			// But I lack view access to this org
 			await agent
@@ -349,8 +350,8 @@ describe('/organizations', () => {
 				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
 				keycloakOrganizationName: 'Visibilitydome',
 				disabledAt: null,
-				members: null,
-				formerMembers: null,
+				members: [],
+				formerMembers: [],
 			});
 
 			const listResponse = await agent
@@ -366,8 +367,8 @@ describe('/organizations', () => {
 						keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
 						keycloakOrganizationName: 'Visibilitydome',
 						disabledAt: null,
-						members: null,
-						formerMembers: null,
+						members: [],
+						formerMembers: [],
 					},
 				],
 				total: 1,
@@ -414,6 +415,417 @@ describe('/organizations', () => {
 					},
 				],
 				total: 1,
+			});
+		});
+
+		it('returns the organization and its members to a member of the organization', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const expectedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Membershipdome',
+			});
+			await createTestFunder(db, systemUserAuthContext, {
+				shortCode: 'membershipdomefunder',
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+			});
+			const member = await createTestUser(db, null, {
+				keycloakUserName: 'Ollie Member',
+			});
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: member.keycloakUserId,
+					organizationKeycloakId: expectedOrganization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-01-01T00:00:00Z',
+				},
+			);
+			const memberAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(member.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: expectedOrganization.keycloakOrganizationId },
+				},
+			});
+
+			const response = await agent
+				.get(`/organizations/${expectedOrganization.keycloakOrganizationId}`)
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(response.body).toStrictEqual({
+				changemaker: null,
+				dataProvider: null,
+				funder: null,
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+				keycloakOrganizationName: 'Membershipdome',
+				disabledAt: null,
+				members: [
+					{
+						keycloakUserId: member.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+				formerMembers: [],
+			});
+		});
+
+		it('returns 404 to an organization member when the organization is not cached', async () => {
+			const db = getDatabase();
+			const uncachedOrganizationId = uuidv4();
+			const viewer = await createTestUser(db, null);
+			const memberAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: uncachedOrganizationId },
+				},
+			});
+
+			await agent
+				.get(`/organizations/${uncachedOrganizationId}`)
+				.set(memberAuthHeader)
+				.expect(404);
+		});
+
+		it('shows the organization and its members to a caller holding manage on a linked entity', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const expectedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Managedome',
+			});
+			const expectedFunder = await createTestFunder(db, systemUserAuthContext, {
+				shortCode: 'managedomefunder',
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+			});
+			const member = await createTestUser(db, null, {
+				keycloakUserName: 'Active Amber',
+			});
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: member.keycloakUserId,
+					organizationKeycloakId: expectedOrganization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-01-08T00:00:00Z',
+				},
+			);
+			const viewer = await createTestUser(db, null);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: viewer.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.FUNDER,
+				funderShortCode: expectedFunder.shortCode,
+				scope: [PermissionGrantEntityType.FUNDER],
+				verbs: [PermissionGrantVerb.MANAGE],
+			});
+
+			const response = await agent
+				.get(`/organizations/${expectedOrganization.keycloakOrganizationId}`)
+				.set(
+					getMockJwt({ sub: nonNullKeycloakIdToString(viewer.keycloakUserId) }),
+				)
+				.expect(200);
+			expect(response.body).toStrictEqual({
+				changemaker: null,
+				dataProvider: null,
+				funder: expectedFunder,
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+				keycloakOrganizationName: 'Managedome',
+				disabledAt: null,
+				members: [
+					{
+						keycloakUserId: member.keycloakUserId,
+						keycloakUserName: 'Active Amber',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+				formerMembers: [],
+			});
+		});
+
+		it('shows the organization, its roster, and its users to a caller holding view on a linked data provider only', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const expectedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Providerdome',
+			});
+			const expectedDataProvider = await createTestDataProvider(
+				db,
+				systemUserAuthContext,
+				{
+					shortCode: 'providerdomeprovider',
+					keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+				},
+			);
+			const member = await createTestUser(db, null, {
+				keycloakUserName: 'Active Amber',
+			});
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: member.keycloakUserId,
+					organizationKeycloakId: expectedOrganization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-01-09T00:00:00Z',
+				},
+			);
+			const viewer = await createTestUser(db, null);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: viewer.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.DATA_PROVIDER,
+				dataProviderShortCode: expectedDataProvider.shortCode,
+				scope: [PermissionGrantEntityType.DATA_PROVIDER],
+				verbs: [PermissionGrantVerb.VIEW],
+			});
+			const viewerAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+				organizations: {},
+			});
+
+			const detailResponse = await agent
+				.get(`/organizations/${expectedOrganization.keycloakOrganizationId}`)
+				.set(viewerAuthHeader)
+				.expect(200);
+			expect(detailResponse.body).toStrictEqual({
+				changemaker: null,
+				dataProvider: expectedDataProvider,
+				funder: null,
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+				keycloakOrganizationName: 'Providerdome',
+				disabledAt: null,
+				members: [
+					{
+						keycloakUserId: member.keycloakUserId,
+						keycloakUserName: 'Active Amber',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+				formerMembers: [],
+			});
+
+			const listResponse = await agent
+				.get('/organizations')
+				.set(viewerAuthHeader)
+				.expect(200);
+			expect(listResponse.body).toStrictEqual({
+				entries: [
+					{
+						changemaker: null,
+						dataProvider: expectedDataProvider,
+						funder: null,
+						keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+						keycloakOrganizationName: 'Providerdome',
+						disabledAt: null,
+						members: [
+							{
+								keycloakUserId: member.keycloakUserId,
+								keycloakUserName: 'Active Amber',
+								createdAt: expectTimestamp(),
+								syncedFromKeycloakAt: null,
+								disabledAt: null,
+							},
+						],
+						formerMembers: [],
+					},
+				],
+				total: 1,
+			});
+
+			const usersResponse = await agent
+				.get('/users')
+				.set(viewerAuthHeader)
+				.expect(200);
+			expect(usersResponse.body).toEqual({
+				total: 2,
+				entries: [
+					{
+						keycloakUserId: viewer.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+					{
+						keycloakUserId: member.keycloakUserId,
+						keycloakUserName: 'Active Amber',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+			});
+		});
+
+		it('shows active members but not former members to callers holding view on a linked entity', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const expectedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Entitydome',
+			});
+			const expectedFunder = await createTestFunder(db, systemUserAuthContext, {
+				shortCode: 'entitydomefunder',
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+			});
+			const member = await createTestUser(db, null, {
+				keycloakUserName: 'Active Amber',
+			});
+			const formerMember = await createTestUser(db, null, {
+				keycloakUserName: 'Gone Gus',
+			});
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: member.keycloakUserId,
+					organizationKeycloakId: expectedOrganization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-01-02T00:00:00Z',
+				},
+			);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at, disabled_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt, :disabledAt);',
+				{
+					userKeycloakUserId: formerMember.keycloakUserId,
+					organizationKeycloakId: expectedOrganization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-01-03T00:00:00Z',
+					disabledAt: '4024-01-04T00:00:00Z',
+				},
+			);
+			const viewer = await createTestUser(db, null);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: viewer.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.FUNDER,
+				funderShortCode: expectedFunder.shortCode,
+				scope: [PermissionGrantEntityType.FUNDER],
+				verbs: [PermissionGrantVerb.VIEW],
+			});
+
+			const viewerAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+			});
+
+			const response = await agent
+				.get(`/organizations/${expectedOrganization.keycloakOrganizationId}`)
+				.set(viewerAuthHeader)
+				.expect(200);
+			expect(response.body).toStrictEqual({
+				changemaker: null,
+				dataProvider: null,
+				funder: expectedFunder,
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+				keycloakOrganizationName: 'Entitydome',
+				disabledAt: null,
+				members: [
+					{
+						keycloakUserId: member.keycloakUserId,
+						keycloakUserName: 'Active Amber',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+				formerMembers: [],
+			});
+
+			const listResponse = await agent
+				.get('/organizations')
+				.set(viewerAuthHeader)
+				.expect(200);
+			expect(listResponse.body).toStrictEqual({
+				entries: [
+					{
+						changemaker: null,
+						dataProvider: null,
+						funder: expectedFunder,
+						keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+						keycloakOrganizationName: 'Entitydome',
+						disabledAt: null,
+						members: [
+							{
+								keycloakUserId: member.keycloakUserId,
+								keycloakUserName: 'Active Amber',
+								createdAt: expectTimestamp(),
+								syncedFromKeycloakAt: null,
+								disabledAt: null,
+							},
+						],
+						formerMembers: [],
+					},
+				],
+				total: 1,
+			});
+		});
+
+		it('withholds disabled members but shows them to administrators', async () => {
+			const db = getDatabase();
+			const expectedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Disableddome',
+			});
+			const disabledMember = await createTestUser(db, null, {
+				keycloakUserName: 'Disabled Dana',
+			});
+			await db.query(
+				"UPDATE users SET disabled_at = now() - interval '1 day' WHERE keycloak_user_id = :keycloakUserId",
+				{ keycloakUserId: disabledMember.keycloakUserId },
+			);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: disabledMember.keycloakUserId,
+					organizationKeycloakId: expectedOrganization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-01-05T00:00:00Z',
+				},
+			);
+			const member = await createTestUser(db, null);
+			const memberAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(member.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: expectedOrganization.keycloakOrganizationId },
+				},
+			});
+
+			const memberResponse = await agent
+				.get(`/organizations/${expectedOrganization.keycloakOrganizationId}`)
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(memberResponse.body).toStrictEqual({
+				changemaker: null,
+				dataProvider: null,
+				funder: null,
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+				keycloakOrganizationName: 'Disableddome',
+				disabledAt: null,
+				members: [],
+				formerMembers: [],
+			});
+
+			const adminResponse = await agent
+				.get(`/organizations/${expectedOrganization.keycloakOrganizationId}`)
+				.set(authHeaderWithAdminRole)
+				.expect(200);
+			expect(adminResponse.body).toStrictEqual({
+				changemaker: null,
+				dataProvider: null,
+				funder: null,
+				keycloakOrganizationId: expectedOrganization.keycloakOrganizationId,
+				keycloakOrganizationName: 'Disableddome',
+				disabledAt: null,
+				members: [
+					{
+						keycloakUserId: disabledMember.keycloakUserId,
+						keycloakUserName: 'Disabled Dana',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: expectTimestamp(),
+					},
+				],
+				formerMembers: [],
 			});
 		});
 	});
@@ -498,6 +910,70 @@ describe('/organizations', () => {
 						keycloakOrganizationId: secondOrganization.keycloakOrganizationId,
 						keycloakOrganizationName:
 							secondOrganization.keycloakOrganizationName,
+						disabledAt: null,
+						members: [],
+						formerMembers: [],
+					},
+				],
+				total: 2,
+			});
+		});
+
+		it('returns own and linked-entity organizations', async () => {
+			const db = getDatabase();
+			const ownOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'My Own Org',
+				createdAt: '4024-01-06T00:00:00Z',
+			});
+			const associatedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Granteddome',
+				createdAt: '4024-01-07T00:00:00Z',
+			});
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const expectedFunder = await createTestFunder(db, systemUserAuthContext, {
+				shortCode: 'listdomefunder',
+				keycloakOrganizationId: associatedOrganization.keycloakOrganizationId,
+			});
+			const viewer = await createTestUser(db, null);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: viewer.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.FUNDER,
+				funderShortCode: expectedFunder.shortCode,
+				scope: [PermissionGrantEntityType.FUNDER],
+				verbs: [PermissionGrantVerb.VIEW],
+			});
+			const viewerAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: ownOrganization.keycloakOrganizationId },
+				},
+			});
+
+			const response = await agent
+				.get('/organizations')
+				.set(viewerAuthHeader)
+				.expect(200);
+			expect(response.body).toStrictEqual({
+				entries: [
+					{
+						changemaker: null,
+						dataProvider: null,
+						funder: expectedFunder,
+						keycloakOrganizationId:
+							associatedOrganization.keycloakOrganizationId,
+						keycloakOrganizationName: 'Granteddome',
+						disabledAt: null,
+						members: [],
+						formerMembers: [],
+					},
+					{
+						changemaker: null,
+						dataProvider: null,
+						funder: null,
+						keycloakOrganizationId: ownOrganization.keycloakOrganizationId,
+						keycloakOrganizationName: 'My Own Org',
 						disabledAt: null,
 						members: [],
 						formerMembers: [],

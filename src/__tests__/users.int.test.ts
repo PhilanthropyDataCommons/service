@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { app } from '../app';
 import {
+	createPermissionGrant,
 	createUserSyncTask,
 	getDatabase,
 	loadSystemUser,
@@ -17,11 +18,17 @@ import {
 	mockJwtWithUnrelatedRealmManagementRole as authHeaderWithUnrelatedRealmManagementRole,
 } from '../test/mockJwt';
 import {
+	getAuthContext,
 	getTestAuthContext,
 	getTestUserKeycloakUserId,
 	loadTestUser,
 } from '../test/utils';
-import { createTestUser } from '../test/factories';
+import {
+	createTestChangemaker,
+	createTestFunder,
+	createTestOrganization,
+	createTestUser,
+} from '../test/factories';
 import {
 	expectNumber,
 	expectString,
@@ -30,6 +37,10 @@ import {
 import {
 	keycloakIdToString,
 	nonNullKeycloakIdToString,
+	PermissionGrantEntityType,
+	PermissionGrantGranteeType,
+	PermissionGrantVerb,
+	stringToKeycloakId,
 	TaskStatus,
 } from '../types';
 import type { User } from '../types';
@@ -238,6 +249,385 @@ describe('/users', () => {
 					createdUsers[11],
 					createdUsers[10],
 				],
+			});
+		});
+
+		it('returns users holding live memberships in organizations I belong to', async () => {
+			const db = getDatabase();
+			const organization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Colleaguedome',
+			});
+			const colleague = await createTestUser(db, null, {
+				keycloakUserName: 'Colleague Casey',
+			});
+			const viewer = await createTestUser(db, null);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: colleague.keycloakUserId,
+					organizationKeycloakId: organization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-02-01T00:00:00Z',
+				},
+			);
+			const memberAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: organization.keycloakOrganizationId },
+				},
+			});
+
+			const response = await request(app)
+				.get('/users')
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(response.body).toEqual({
+				total: 2,
+				entries: [
+					{
+						keycloakUserId: viewer.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+					{
+						keycloakUserId: colleague.keycloakUserId,
+						keycloakUserName: 'Colleague Casey',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+			});
+		});
+
+		it('does not return Keycloak-disabled users to callers connected only through organizations', async () => {
+			const db = getDatabase();
+			const organization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Disableddome',
+			});
+			const disabledColleague = await createTestUser(db, null, {
+				keycloakUserName: 'Disabled Dora',
+			});
+			await db.query(
+				"UPDATE users SET disabled_at = now() - interval '1 day' WHERE keycloak_user_id = :keycloakUserId",
+				{ keycloakUserId: disabledColleague.keycloakUserId },
+			);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: disabledColleague.keycloakUserId,
+					organizationKeycloakId: organization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-02-02T00:00:00Z',
+				},
+			);
+			const viewer = await createTestUser(db, null);
+			const memberAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: organization.keycloakOrganizationId },
+				},
+			});
+
+			const response = await request(app)
+				.get('/users')
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(response.body).toEqual({
+				total: 1,
+				entries: [
+					{
+						keycloakUserId: viewer.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+			});
+
+			const systemUser = await loadSystemUser(db, null);
+			const testUser = await loadTestUser(db);
+			const { count: userCount } = await loadTableMetrics(db, 'users');
+			const adminResponse = await request(app)
+				.get('/users')
+				.set(authHeaderWithAdminRole)
+				.expect(200);
+			expect(adminResponse.body).toEqual({
+				total: userCount,
+				entries: [
+					{
+						keycloakUserId: viewer.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+					{
+						keycloakUserId: disabledColleague.keycloakUserId,
+						keycloakUserName: 'Disabled Dora',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: expectTimestamp(),
+					},
+					testUser,
+					systemUser,
+				],
+			});
+		});
+
+		it('returns members of organizations with linked changemakers I can view', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const organization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Changemakerdome',
+			});
+			const expectedChangemaker = await createTestChangemaker(
+				db,
+				systemUserAuthContext,
+				{
+					keycloakOrganizationId: stringToKeycloakId(
+						organization.keycloakOrganizationId,
+					),
+				},
+			);
+			const colleague = await createTestUser(db, null, {
+				keycloakUserName: 'Colleague Casey',
+			});
+			const viewer = await createTestUser(db, null);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: colleague.keycloakUserId,
+					organizationKeycloakId: organization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-02-03T00:00:00Z',
+				},
+			);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: viewer.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.CHANGEMAKER,
+				changemakerId: expectedChangemaker.id,
+				scope: [PermissionGrantEntityType.CHANGEMAKER],
+				verbs: [PermissionGrantVerb.VIEW],
+			});
+
+			const response = await request(app)
+				.get('/users')
+				.set(
+					getMockJwt({ sub: nonNullKeycloakIdToString(viewer.keycloakUserId) }),
+				)
+				.expect(200);
+			expect(response.body).toEqual({
+				total: 2,
+				entries: [
+					{
+						keycloakUserId: viewer.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+					{
+						keycloakUserId: colleague.keycloakUserId,
+						keycloakUserName: 'Colleague Casey',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+			});
+		});
+
+		it('does not return users whose membership was disabled', async () => {
+			const db = getDatabase();
+			const organization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Formerdome',
+			});
+			const liveColleague = await createTestUser(db, null, {
+				keycloakUserName: 'Live Larry',
+			});
+			const formerColleague = await createTestUser(db, null, {
+				keycloakUserName: 'Former Felix',
+			});
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: liveColleague.keycloakUserId,
+					organizationKeycloakId: organization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-02-06T00:00:00Z',
+				},
+			);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at, disabled_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt, :disabledAt);',
+				{
+					userKeycloakUserId: formerColleague.keycloakUserId,
+					organizationKeycloakId: organization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-02-06T00:00:00Z',
+					disabledAt: '4024-02-07T00:00:00Z',
+				},
+			);
+			const viewer = await createTestUser(db, null);
+			const memberAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: organization.keycloakOrganizationId },
+				},
+			});
+
+			const listResponse = await request(app)
+				.get('/users')
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(listResponse.body).toEqual({
+				total: 2,
+				entries: [
+					{
+						keycloakUserId: viewer.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+					{
+						keycloakUserId: liveColleague.keycloakUserId,
+						keycloakUserName: 'Live Larry',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+			});
+
+			const byIdResponse = await request(app)
+				.get(
+					`/users?keycloakUserId=${keycloakIdToString(
+						formerColleague.keycloakUserId,
+					)}`,
+				)
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(byIdResponse.body).toEqual({
+				total: 0,
+				entries: [],
+			});
+		});
+
+		it('returns members of organizations with a manage grant held on a linked entity', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const organization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Managefunderdome',
+			});
+			const expectedFunder = await createTestFunder(db, systemUserAuthContext, {
+				shortCode: 'managefunderdome',
+				keycloakOrganizationId: organization.keycloakOrganizationId,
+			});
+			const colleague = await createTestUser(db, null, {
+				keycloakUserName: 'Colleague Casey',
+			});
+			const viewer = await createTestUser(db, null);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: colleague.keycloakUserId,
+					organizationKeycloakId: organization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-02-05T00:00:00Z',
+				},
+			);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: viewer.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.FUNDER,
+				funderShortCode: expectedFunder.shortCode,
+				scope: [PermissionGrantEntityType.FUNDER],
+				verbs: [PermissionGrantVerb.MANAGE],
+			});
+
+			const response = await request(app)
+				.get('/users')
+				.set(
+					getMockJwt({ sub: nonNullKeycloakIdToString(viewer.keycloakUserId) }),
+				)
+				.expect(200);
+			expect(response.body).toEqual({
+				total: 2,
+				entries: [
+					{
+						keycloakUserId: viewer.keycloakUserId,
+						keycloakUserName: 'Moe',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+					{
+						keycloakUserId: colleague.keycloakUserId,
+						keycloakUserName: 'Colleague Casey',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+			});
+		});
+
+		it('returns a specific fellow member by keycloakUserId but not unconnected users', async () => {
+			const db = getDatabase();
+			const organization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Lookupdome',
+			});
+			const colleague = await createTestUser(db, null, {
+				keycloakUserName: 'Colleague Casey',
+			});
+			const outsider = await createTestUser(db, null, {
+				keycloakUserName: 'Outsider Olive',
+			});
+			const viewer = await createTestUser(db, null);
+			await db.query(
+				'INSERT INTO user_organization_memberships (user_keycloak_user_id, organization_keycloak_id, synced_from_keycloak_at) VALUES (:userKeycloakUserId, :organizationKeycloakId, :syncedFromKeycloakAt);',
+				{
+					userKeycloakUserId: colleague.keycloakUserId,
+					organizationKeycloakId: organization.keycloakOrganizationId,
+					syncedFromKeycloakAt: '4024-02-04T00:00:00Z',
+				},
+			);
+			const memberAuthHeader = getMockJwt({
+				sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+				organizations: {
+					fooOrganization: { id: organization.keycloakOrganizationId },
+				},
+			});
+
+			const response = await request(app)
+				.get(
+					`/users?keycloakUserId=${keycloakIdToString(colleague.keycloakUserId)}`,
+				)
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(response.body).toEqual({
+				total: 1,
+				entries: [
+					{
+						keycloakUserId: colleague.keycloakUserId,
+						keycloakUserName: 'Colleague Casey',
+						createdAt: expectTimestamp(),
+						syncedFromKeycloakAt: null,
+						disabledAt: null,
+					},
+				],
+			});
+
+			const outsiderResponse = await request(app)
+				.get(
+					`/users?keycloakUserId=${keycloakIdToString(outsider.keycloakUserId)}`,
+				)
+				.set(memberAuthHeader)
+				.expect(200);
+			expect(outsiderResponse.body).toEqual({
+				total: 0,
+				entries: [],
 			});
 		});
 	});

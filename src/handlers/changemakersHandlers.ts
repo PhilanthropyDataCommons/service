@@ -4,6 +4,7 @@ import {
 	createPermissionGrant,
 	getDatabase,
 	getLimitValues,
+	hasOrganizationMembership,
 	loadChangemakerBundle,
 	loadChangemaker,
 	createChangemaker,
@@ -13,7 +14,9 @@ import {
 } from '../database';
 import {
 	getSelfManageGrantFragment,
+	type AuthIdentityAndRole,
 	isId,
+	isKeycloakId,
 	isWritableChangemaker,
 	isAuthContext,
 	isPartialWritableChangemaker,
@@ -21,6 +24,7 @@ import {
 } from '../types';
 import {
 	FailedMiddlewareError,
+	ForbiddenError,
 	InputValidationError,
 	NoDataReturnedError,
 	NotFoundError,
@@ -31,7 +35,27 @@ import {
 	extractSearchParameters,
 } from '../queryParameters';
 import { coerceParams } from '../coercion';
+import type { TinyPg } from 'tinypg';
 import type { Request, Response } from 'express';
+
+const assertCallerMayLinkOrganization = async (
+	db: Pick<TinyPg, 'sql'>,
+	authContext: AuthIdentityAndRole | null,
+	callerIsAdministrator: boolean,
+	keycloakOrganizationId: unknown,
+): Promise<void> => {
+	if (
+		typeof keycloakOrganizationId !== 'string' ||
+		!isKeycloakId(keycloakOrganizationId) ||
+		callerIsAdministrator ||
+		(await hasOrganizationMembership(db, authContext, keycloakOrganizationId))
+	) {
+		return;
+	}
+	throw new ForbiddenError(
+		'Only administrators or members of the organization may link it to a changemaker.',
+	);
+};
 
 const postChangemaker = async (req: Request, res: Response): Promise<void> => {
 	const db = getDatabase();
@@ -45,6 +69,12 @@ const postChangemaker = async (req: Request, res: Response): Promise<void> => {
 			isWritableChangemaker.errors ?? [],
 		);
 	}
+	await assertCallerMayLinkOrganization(
+		db,
+		req,
+		req.role.isAdministrator,
+		body.keycloakOrganizationId,
+	);
 	const committedChangemaker = await db.transaction(async (txDb) => {
 		const changemaker = await createChangemaker(txDb, req, body);
 		await createPermissionGrant(txDb, req, {
@@ -117,6 +147,12 @@ const patchChangemaker = async (req: Request, res: Response): Promise<void> => {
 			isPartialWritableChangemaker.errors ?? [],
 		);
 	}
+	await assertCallerMayLinkOrganization(
+		db,
+		req,
+		req.role.isAdministrator,
+		req.body.keycloakOrganizationId,
+	);
 
 	try {
 		const changemaker = await updateChangemaker(

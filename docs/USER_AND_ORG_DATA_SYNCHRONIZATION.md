@@ -29,3 +29,25 @@ into the `users` table, but only the user sync performs the realm-wide
 disable sweep for users. The requester's `Authorization` header is
 stored only inside the background-job payload, where it expires with
 the token.
+
+## Getting Users and Organizations
+
+The `/users`, `/organizations`, and
+`/organizations/{keycloakOrganizationId}` endpoints serve this cache.
+`GET /users` always returns the caller's own record. Beyond that:
+
+| Caller holds                                                                                                                                                               | Sees                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| The PDC-service `pdc-admin` realm role                                                                                                                                     | Every organization; every cached user and member, including ones Keycloak disabled |
+| An organization `realm-management` role (`view-organizations`, `manage-organizations`, or `manage-realm`) and a user role (`query-users`, `view-users`, or `manage-users`) | Every organization; every cached user and member, including ones Keycloak disabled |
+| An organization `realm-management` role (`view-organizations`, `manage-organizations`, or `manage-realm`) alone                                                            | Every organization; no `members`                                                   |
+| The organization in the JWT `organizations` claim                                                                                                                          | That organization; its `members` and its active cached users                       |
+| `view` (or `manage`) on a linked changemaker, funder, or data provider                                                                                                     | That organization; its `members` and its active cached users                       |
+
+A linked entity is one whose `keycloakOrganizationId` equals the
+organization's Keycloak ID. Callers in the last two rows see neither
+users that Keycloak disabled nor `formerMembers`; callers in the first
+two rows see both. Every hidden list is empty rather than null. Seeing
+an organization does not grant `view` on its linked entities. The last
+row mirrors the `view` rows for changemaker, funder, and data provider
+in the [Permissions](./PERMISSIONS.md) tables.

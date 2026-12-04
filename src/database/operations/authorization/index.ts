@@ -9,6 +9,7 @@ export { hasFunderPermission } from './hasFunderPermission';
 export { hasInitiativeFieldValuePermission } from './hasInitiativeFieldValuePermission';
 export { hasInitiativePermission } from './hasInitiativePermission';
 export { hasOpportunityPermission } from './hasOpportunityPermission';
+export { hasOrganizationMembership } from './hasOrganizationMembership';
 export { hasProposalFieldValuePermission } from './hasProposalFieldValuePermission';
 export { hasProposalPermission } from './hasProposalPermission';
 export { hasSourcePermission } from './hasSourcePermission';

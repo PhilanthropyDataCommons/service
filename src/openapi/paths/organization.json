@@ -2,6 +2,7 @@
 	"get": {
 		"operationId": "getOrganizationByKeycloakId",
 		"summary": "Gets a specific organization's related entities by PDC Keycloak Organization UUID.",
+		"description": "Returns the organization, its linked changemaker, data provider, and/or funder (embedded only for callers holding `view` on them), and its cached rosters; [see the full rules](https://philanthropydatacommons.org/user_and_org_data_synchronization#getting-users-and-organizations).",
 		"tags": ["Organizations"],
 		"security": [
 			{

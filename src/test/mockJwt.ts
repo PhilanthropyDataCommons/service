@@ -24,7 +24,7 @@ const getMockJwt = (
 		roles?: string[];
 		realmManagementRoles?: string[];
 		iss?: string;
-		organizations?: Record<string, string>;
+		organizations?: Record<string, { id: string }>;
 		iat?: number;
 		jti?: string;
 		scope?: string;

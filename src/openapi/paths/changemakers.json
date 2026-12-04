@@ -43,7 +43,7 @@
 	},
 	"post": {
 		"operationId": "addChangemaker",
-		"summary": "Adds a new changemaker, Keycloak organization ID is optional.",
+		"summary": "Adds a new changemaker. Only administrators or members of an organization can set its Keycloak organization ID.",
 		"tags": ["Changemakers"],
 		"security": [
 			{
@@ -73,6 +73,10 @@
 			},
 			"401": {
 				"$ref": "../components/responses/Unauthorized.json"
+			},
+			"403": {
+				"$ref": "../components/responses/Forbidden.json",
+				"description": "The caller tried to link an organization without being an administrator or a member of that organization (per the JWT `organizations` claim)."
 			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"

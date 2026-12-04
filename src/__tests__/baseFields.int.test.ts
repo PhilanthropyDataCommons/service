@@ -250,6 +250,41 @@ describe('/baseFields', () => {
 			});
 		});
 
+		it('pages through base fields that share a creation time without repeating or skipping any', async () => {
+			const db = getDatabase();
+			await db.transaction(async (transactionDb) => {
+				await createTestBaseField(transactionDb, null, {
+					shortCode: 'charlie',
+				});
+				await createTestBaseField(transactionDb, null, {
+					shortCode: 'alpha',
+				});
+				await createTestBaseField(transactionDb, null, {
+					shortCode: 'bravo',
+				});
+			});
+
+			const firstPage = await request(app)
+				.get('/baseFields?_page=1&_count=1')
+				.expect(200);
+			const secondPage = await request(app)
+				.get('/baseFields?_page=2&_count=1')
+				.expect(200);
+			const thirdPage = await request(app)
+				.get('/baseFields?_page=3&_count=1')
+				.expect(200);
+
+			expect(firstPage.body).toMatchObject({
+				entries: [{ shortCode: 'alpha' }],
+			});
+			expect(secondPage.body).toMatchObject({
+				entries: [{ shortCode: 'bravo' }],
+			});
+			expect(thirdPage.body).toMatchObject({
+				entries: [{ shortCode: 'charlie' }],
+			});
+		});
+
 		it('paginates with _page and _count', async () => {
 			const db = getDatabase();
 			await createTestBaseFields(db, {

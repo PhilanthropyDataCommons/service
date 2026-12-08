@@ -113,3 +113,22 @@ describe('generatePresignedDownloadUrl', () => {
 		);
 	});
 });
+
+describe('getS3Client', () => {
+	it('reuses the client for the same region and endpoint', () => {
+		const options = {
+			region: 'us-east-1',
+			endpoint: 'https://nyc3.digitaloceanspaces.com',
+		};
+
+		expect(getS3Client(options)).toBe(getS3Client(options));
+	});
+
+	it('creates separate clients for endpoints in the same region', () => {
+		const region = 'us-east-1';
+
+		expect(
+			getS3Client({ region, endpoint: 'https://nyc3.digitaloceanspaces.com' }),
+		).not.toBe(getS3Client({ region, endpoint: 'http://pdc-s3:9300' }));
+	});
+});

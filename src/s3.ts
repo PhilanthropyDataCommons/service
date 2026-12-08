@@ -1,5 +1,5 @@
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
-import { S3, type S3ClientConfig, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { create } from 'content-disposition';
 import { requireEnv } from 'require-env-variable';
@@ -27,21 +27,21 @@ const PRESIGNED_DOWNLOAD_URL_EXPIRATION_SECONDS = ONE_DAY_IN_SECONDS;
 
 const s3Clients: Record<string, S3> = {};
 
-export const getS3Client = (overrides?: Partial<S3ClientConfig>): S3 => {
-	const defaults = {
+export const getS3Client = (overrides?: {
+	endpoint?: string;
+	region?: string;
+}): S3 => {
+	const endpoint = overrides?.endpoint ?? S3_ENDPOINT;
+	const region = overrides?.region ?? S3_REGION;
+	const clientKey = `${region} ${endpoint}`;
+	s3Clients[clientKey] ??= new S3({
 		forcePathStyle: S3_PATH_STYLE === 'true',
-		endpoint: S3_ENDPOINT,
-		region: S3_REGION,
+		endpoint,
+		region,
 		credentials: {
 			accessKeyId: S3_ACCESS_KEY_ID,
 			secretAccessKey: S3_ACCESS_SECRET,
 		},
-	};
-	const { region } = { ...defaults, ...overrides };
-	const clientKey = region.toString();
-	s3Clients[clientKey] ??= new S3({
-		...defaults,
-		...overrides,
 	});
 	return s3Clients[clientKey];
 };

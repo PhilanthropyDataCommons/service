@@ -50,6 +50,9 @@
 					}
 				}
 			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
 			"401": {
 				"$ref": "../components/responses/Unauthorized.json"
 			},
@@ -59,6 +62,12 @@
 			"404": {
 				"$ref": "../components/responses/NotFound.json",
 				"description": "The base field could not be found."
+			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
 			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"

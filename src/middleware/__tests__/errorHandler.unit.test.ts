@@ -150,6 +150,87 @@ describe('errorHandler', () => {
 		expect(mockedCaptureException).toHaveBeenCalledWith(err);
 	});
 
+	it('should send the status declared by an error', () => {
+		const err = Object.assign(new SyntaxError('Unexpected end of JSON input'), {
+			status: 400,
+			type: 'entity.parse.failed',
+			body: '{"label": "Example Corp",',
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		const sendMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = sendMock;
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(400);
+		expect(sendMock).toHaveBeenCalledWith({
+			name: 'SyntaxError',
+			message: 'Unexpected end of JSON input',
+			details: [{ type: 'entity.parse.failed' }],
+		});
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
+	it('should prefer the statusCode declared by an error over its status', () => {
+		const err = Object.assign(new Error('request entity too large'), {
+			statusCode: 413,
+			status: 400,
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		const sendMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = sendMock;
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(413);
+		expect(sendMock).toHaveBeenCalledWith({
+			name: 'UnknownError',
+			message: 'request entity too large',
+			details: [],
+		});
+		expect(mockedCaptureException).not.toHaveBeenCalled();
+	});
+
+	it('should report declared server error statuses to Sentry', () => {
+		const err = Object.assign(new Error('Upstream unavailable'), {
+			status: 503,
+		});
+		const req = getMockRequest();
+		const res = getMockResponse();
+		const statusMock = jest.fn().mockReturnValue(res);
+		res.status = statusMock;
+		res.contentType = jest.fn().mockReturnValue(res);
+		res.send = jest.fn().mockReturnValue(res);
+		const next = getMockNextFunction();
+		errorHandler(err, req, res, next);
+		expect(statusMock).toHaveBeenCalledWith(503);
+		expect(mockedCaptureException).toHaveBeenCalledWith(err);
+	});
+
+	it.each([200, 302, 600, '400'])(
+		'should send 500 when an error declares the status %p',
+		(status) => {
+			const err = Object.assign(new Error('Something unexpected happened'), {
+				status,
+			});
+			const req = getMockRequest();
+			const res = getMockResponse();
+			const statusMock = jest.fn().mockReturnValue(res);
+			res.status = statusMock;
+			res.contentType = jest.fn().mockReturnValue(res);
+			res.send = jest.fn().mockReturnValue(res);
+			const next = getMockNextFunction();
+			errorHandler(err, req, res, next);
+			expect(statusMock).toHaveBeenCalledWith(500);
+		},
+	);
+
 	it('should not report client errors to Sentry', () => {
 		const err = new ForbiddenError(
 			'Authenticated user does not have permission to perform this action.',

@@ -1,0 +1,10 @@
+{
+	"description": "The request body is too large or has too many parameters.",
+	"content": {
+		"application/json": {
+			"schema": {
+				"$ref": "../schemas/PdcError.json"
+			}
+		}
+	}
+}

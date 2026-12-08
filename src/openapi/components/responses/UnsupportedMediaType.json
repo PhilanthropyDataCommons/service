@@ -1,0 +1,10 @@
+{
+	"description": "The request body uses an unsupported charset or content encoding.",
+	"content": {
+		"application/json": {
+			"schema": {
+				"$ref": "../schemas/PdcError.json"
+			}
+		}
+	}
+}

@@ -29,6 +29,9 @@
 					}
 				}
 			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
 			"401": {
 				"$ref": "../components/responses/Unauthorized.json"
 			},
@@ -41,6 +44,12 @@
 			"409": {
 				"$ref": "../components/responses/Conflict.json",
 				"description": "The proposal version references an application form or field that is not associated with the proposal."
+			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
 			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"

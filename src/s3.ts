@@ -1,3 +1,4 @@
+import { isIPv4 } from 'node:net';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { S3, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -10,17 +11,32 @@ const {
 	S3_ACCESS_KEY_ID,
 	S3_ACCESS_SECRET,
 	S3_ENDPOINT,
-	S3_PATH_STYLE,
 	S3_REGION,
 	S3_BUCKET,
 } = requireEnv(
 	'S3_ACCESS_KEY_ID',
 	'S3_ACCESS_SECRET',
 	'S3_ENDPOINT',
-	'S3_PATH_STYLE',
 	'S3_REGION',
 	'S3_BUCKET',
 );
+
+const {
+	env: { S3_FORCE_PATH_STYLE: forcePathStyleEnvSetting },
+} = process;
+
+const isSingleLabelHost = (hostname: string): boolean =>
+	!hostname.includes('.');
+
+export const endpointRequiresPathStyle = (endpoint: string): boolean => {
+	const { hostname } = new URL(endpoint);
+	return isSingleLabelHost(hostname) || isIPv4(hostname);
+};
+
+export const shouldForcePathStyle = (
+	endpoint: string,
+	setting: string | undefined,
+): boolean => endpointRequiresPathStyle(endpoint) || setting === 'true';
 
 const PRESIGNED_POST_EXPIRATION_SECONDS = 3600; // 1 hour
 const PRESIGNED_DOWNLOAD_URL_EXPIRATION_SECONDS = ONE_DAY_IN_SECONDS;
@@ -35,7 +51,7 @@ export const getS3Client = (overrides?: {
 	const region = overrides?.region ?? S3_REGION;
 	const clientKey = `${region} ${endpoint}`;
 	s3Clients[clientKey] ??= new S3({
-		forcePathStyle: S3_PATH_STYLE === 'true',
+		forcePathStyle: shouldForcePathStyle(endpoint, forcePathStyleEnvSetting),
 		endpoint,
 		region,
 		credentials: {

@@ -5,7 +5,6 @@ import {
 	createApplicationFormField,
 	createOrUpdateBaseField,
 	createChangemakerProposal,
-	createEphemeralUserGroupAssociation,
 	createProposalFieldValue,
 	createProposalVersion,
 	getDatabase,
@@ -44,7 +43,6 @@ import {
 	PermissionGrantEntityType,
 	PermissionGrantGranteeType,
 	PermissionGrantVerb,
-	stringToKeycloakId,
 } from '../types';
 import type { Proposal } from '../types';
 
@@ -779,8 +777,6 @@ describe('/proposals', () => {
 
 		it('returns 404 when the current user does not have permission to view the provided id', async () => {
 			const db = getDatabase();
-			const systemUser = await loadSystemUser(db, null);
-			const systemUserAuthContext = getAuthContext(systemUser, true);
 			const testUser = await loadTestUser(db);
 			const testUserAuthContext = getAuthContext(testUser);
 			const anotherUser = await createTestUser(db, null);
@@ -788,23 +784,6 @@ describe('/proposals', () => {
 			const opportunity = await createTestOpportunity(db, testUserAuthContext);
 			const proposal = await createTestProposal(db, anotherUserAuthContext, {
 				opportunityId: opportunity.id,
-			});
-
-			// Also create a userGroup permission grant with an EXPIRED association
-			// to verify that expired associations don't grant access
-			const expiredOrgId = 'dddddddd-1111-2222-3333-444444444444';
-			await createPermissionGrant(db, systemUserAuthContext, {
-				granteeType: PermissionGrantGranteeType.USER_GROUP,
-				granteeKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				contextEntityType: PermissionGrantEntityType.PROPOSAL,
-				proposalId: proposal.id,
-				scope: [PermissionGrantEntityType.PROPOSAL],
-				verbs: [PermissionGrantVerb.VIEW],
-			});
-			await createEphemeralUserGroupAssociation(db, null, {
-				userKeycloakUserId: testUser.keycloakUserId,
-				userGroupKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				notAfter: new Date(Date.now() - 3600000).toISOString(), // Expired 1 hour ago
 			});
 
 			const response = await request(app)

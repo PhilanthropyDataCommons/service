@@ -16,12 +16,16 @@ import {
 	getMockedUser,
 	loadTestUser,
 } from '../../test/utils';
-import { createTestFunder } from '../../test/factories';
+import {
+	createTestEphemeralAuthContext,
+	createTestFunder,
+} from '../../test/factories';
 import { getMockRequest, getMockResponse } from '../../test/mockExpress';
 import {
 	PermissionGrantEntityType,
 	PermissionGrantGranteeType,
 	PermissionGrantVerb,
+	stringToKeycloakId,
 } from '../../types';
 import type { AuthenticatedRequest } from '../../types';
 
@@ -211,6 +215,58 @@ describe('requireFunderPermission', () => {
 			const req = getMockRequest() as AuthenticatedRequest;
 			const res = getMockResponse();
 			req.authContextId = getTestAuthContextId(testUser);
+			req.user = testUser;
+			req.role = {
+				isAdministrator: false,
+				canViewUsersInKeycloak: false,
+				canViewOrganizationsInKeycloak: false,
+			};
+			req.params = { funderShortCode: permittedFunder.shortCode };
+			const nextMock = jest.fn((error: unknown) => {
+				expect(error).toBeInstanceOf(ForbiddenError);
+				done();
+			});
+
+			void requireFunderPermission(PermissionGrantVerb.EDIT)(
+				req,
+				res,
+				nextMock,
+			);
+		})();
+	});
+
+	it('calls next with a ForbiddenError when the auth context listing the permitted user group has expired', (done) => {
+		void (async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser, true);
+			const testUser = await loadTestUser(db);
+			const permittedFunder = await createTestFunder(db, systemUserAuthContext);
+			const organizationId = stringToKeycloakId(
+				'0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+			);
+
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER_GROUP,
+				granteeKeycloakOrganizationId: organizationId,
+				contextEntityType: PermissionGrantEntityType.FUNDER,
+				funderShortCode: permittedFunder.shortCode,
+				scope: [PermissionGrantEntityType.FUNDER],
+				verbs: [PermissionGrantVerb.EDIT],
+			});
+			const { tokenId } = await createTestEphemeralAuthContext(
+				db,
+				null,
+				{
+					userKeycloakUserId: testUser.keycloakUserId,
+					notAfter: '2000-01-01T00:00:00.000Z',
+				},
+				[organizationId],
+			);
+
+			const req = getMockRequest() as AuthenticatedRequest;
+			const res = getMockResponse();
+			req.authContextId = tokenId;
 			req.user = testUser;
 			req.role = {
 				isAdministrator: false,

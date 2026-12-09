@@ -71,6 +71,9 @@
 					}
 				}
 			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
 			"401": {
 				"$ref": "../components/responses/Unauthorized.json"
 			},
@@ -83,6 +86,12 @@
 			"409": {
 				"$ref": "../components/responses/Conflict.json",
 				"description": "There was a unique key conflict."
+			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
 			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"

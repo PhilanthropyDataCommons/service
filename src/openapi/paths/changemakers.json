@@ -71,12 +71,21 @@
 					}
 				}
 			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
 			"401": {
 				"$ref": "../components/responses/Unauthorized.json"
 			},
 			"403": {
 				"$ref": "../components/responses/Forbidden.json",
 				"description": "The caller tried to link an organization without being an administrator or a member of that organization (per the JWT `organizations` claim)."
+			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
 			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"

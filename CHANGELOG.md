@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `GET /baseFields` now orders base fields that share a creation time by `shortCode`, so paging through them no longer repeats or skips entries.
+- Request bodies that are malformed JSON or form data, are aborted, or do not match their `Content-Length` now receive a 400 response instead of a 500.
+- Request bodies over the size limit or with too many form parameters now receive a 413 response instead of a 500.
+- Request bodies with an unsupported charset or content encoding now receive a 415 response instead of a 500.
 
 ## 0.43.0 2026-11-19
 

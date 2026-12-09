@@ -73,6 +73,29 @@ const isJwksRsaRateLimitError = (error: unknown): boolean =>
 	typeof error === 'string' &&
 	error.includes('exceeds maximum tokens per interval');
 
+const HTTP_ERROR_STATUSES: readonly unknown[] = [
+	...Object.values(HTTP_STATUS.CLIENT_ERROR),
+	...Object.values(HTTP_STATUS.SERVER_ERROR),
+];
+
+const isHttpErrorStatus = (value: unknown): value is number =>
+	typeof value === 'number' && HTTP_ERROR_STATUSES.includes(value);
+
+const getDeclaredHttpStatusCode = (error: Error): number | null => {
+	if ('statusCode' in error && isHttpErrorStatus(error.statusCode)) {
+		return error.statusCode;
+	}
+	if ('status' in error && isHttpErrorStatus(error.status)) {
+		return error.status;
+	}
+	return null;
+};
+
+const getDetailsForErrorWithDeclaredHttpStatus = (error: Error): unknown[] =>
+	'type' in error && typeof error.type === 'string'
+		? [{ type: error.type }]
+		: [];
+
 const getHttpStatusCodeForError = (error: unknown): number => {
 	if (error instanceof DatabaseError) {
 		return getHttpStatusCodeFromDatabaseError(error);
@@ -100,7 +123,10 @@ const getHttpStatusCodeForError = (error: unknown): number => {
 			case UnprocessableEntityError:
 				return HTTP_STATUS.CLIENT_ERROR.UNPROCESSABLE_CONTENT;
 			default:
-				return HTTP_STATUS.SERVER_ERROR.INTERNAL_SERVER_ERROR;
+				return (
+					getDeclaredHttpStatusCode(error) ??
+					HTTP_STATUS.SERVER_ERROR.INTERNAL_SERVER_ERROR
+				);
 		}
 	}
 
@@ -136,6 +162,12 @@ const getDetailsForError = (error: unknown): unknown[] => {
 	}
 	if (error instanceof InputConflictError) {
 		return [error.details];
+	}
+	if (error instanceof JwtUnauthorizedError) {
+		return [error];
+	}
+	if (error instanceof Error && getDeclaredHttpStatusCode(error) !== null) {
+		return getDetailsForErrorWithDeclaredHttpStatus(error);
 	}
 	return [error];
 };

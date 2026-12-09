@@ -81,6 +81,12 @@
 				"$ref": "../components/responses/NotFound.json",
 				"description": "The specified changemaker could not be found, or the caller may not view it."
 			},
+			"413": {
+				"$ref": "../components/responses/ContentTooLarge.json"
+			},
+			"415": {
+				"$ref": "../components/responses/UnsupportedMediaType.json"
+			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"
 			}

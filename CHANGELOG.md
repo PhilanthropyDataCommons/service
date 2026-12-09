@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Permissions related to user group membership now only apply to requests whose token lists the relevant group.
+- Organization membership, which governs viewing organizations and linking them to changemakers, now comes only from the organizations the requesting token lists.
 
 ## 0.43.0 2026-11-19
 

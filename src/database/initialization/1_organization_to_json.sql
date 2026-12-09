@@ -96,11 +96,9 @@ BEGIN
 
   is_caller_member := EXISTS (
     SELECT 1
-    FROM ephemeral_user_group_associations AS associations
-    WHERE associations.user_keycloak_user_id
-        = auth_context_user_keycloak_user_id(auth_context_id)
-      AND associations.user_group_keycloak_organization_id = keycloak_id
-      AND NOT is_expired(associations.not_after)
+    FROM auth_context_keycloak_organization_ids(auth_context_id)
+      AS listed_organizations
+    WHERE listed_organizations.keycloak_organization_id = keycloak_id
   );
 
   is_organization_visible :=

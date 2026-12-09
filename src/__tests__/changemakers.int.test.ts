@@ -1583,6 +1583,25 @@ describe('/changemakers', () => {
 				.expect(403);
 		});
 
+		it("returns 403 when linking an organization that the caller's token does not list, even if a previous token did", async () => {
+			const linkedOrganizationId = 'e3c7b9c4-5b7a-4d2a-9c77-8b2b5e9f4d33';
+			await request(app)
+				.get('/changemakers')
+				.set(getMockJwtWithOrganizations([linkedOrganizationId]))
+				.expect(200);
+
+			await request(app)
+				.post('/changemakers')
+				.type('application/json')
+				.set(getMockJwtWithOrganizations([mockOrgId]))
+				.send({
+					taxId: '12-3456789',
+					name: 'Narrowed Token Changemaker',
+					keycloakOrganizationId: stringToKeycloakId(linkedOrganizationId),
+				})
+				.expect(403);
+		});
+
 		it('creates a changemaker linked to an organization the caller belongs to', async () => {
 			await request(app)
 				.post('/changemakers')

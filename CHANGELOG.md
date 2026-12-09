@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Request bodies over the size limit or with too many form parameters now receive a 413 response instead of a 500.
 - Request bodies with an unsupported charset or content encoding now receive a 415 response instead of a 500.
 - Permissions related to user group membership now only apply to requests whose token lists the relevant group.
+- Organization membership, which governs viewing organizations and linking them to changemakers, now comes only from the organizations the requesting token lists.
 
 ### Security
 

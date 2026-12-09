@@ -90,6 +90,9 @@ group. A user who belongs to several organizations but presents a JWT listing
 only one of them receives that organization's group permissions and no others.
 Likewise, permissions granted to all funders apply only to requests whose JWT
 lists a group associated with a funder.
+In the same way, a request counts as a member only of the groups its JWT lists,
+both when viewing organizations and when linking an organization to a
+changemaker.
 Permissions granted directly to the user, or to all authenticated users, apply
 whichever organizations the JWT lists.
 

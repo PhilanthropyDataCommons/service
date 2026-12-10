@@ -41,6 +41,7 @@ import {
 	extractGranteeOrganizationParameters,
 	extractGranteeTypeParameters,
 	extractGranteeUserParameters,
+	extractSelfGrantedParameters,
 	extractPaginationParameters,
 	extractPermissionGrantSortParameters,
 	extractProposalParameters,
@@ -163,6 +164,7 @@ const getPermissionGrants = async (
 	const { granteeUserKeycloakUserId } = extractGranteeUserParameters(req);
 	const { granteeKeycloakOrganizationId } =
 		extractGranteeOrganizationParameters(req);
+	const { selfGranted } = extractSelfGrantedParameters(req);
 	const { sortField, sortDirection } =
 		extractPermissionGrantSortParameters(req);
 
@@ -193,6 +195,7 @@ const getPermissionGrants = async (
 		createdBy,
 		granteeUserKeycloakUserId,
 		granteeKeycloakOrganizationId,
+		selfGranted,
 		sortField,
 		sortDirection,
 		limit,

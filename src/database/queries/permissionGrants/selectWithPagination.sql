@@ -57,6 +57,16 @@ WITH
 					permission_grants.grantee_keycloak_organization_id
 					= :granteeKeycloakOrganizationId
 			END
+			AND CASE
+				WHEN :selfGranted::boolean IS NULL THEN TRUE
+				WHEN :selfGranted::boolean
+				THEN
+					permission_grants.grantee_user_keycloak_user_id
+					IS NOT DISTINCT FROM permission_grants.created_by
+				ELSE
+					permission_grants.grantee_user_keycloak_user_id
+					IS DISTINCT FROM permission_grants.created_by
+			END
 	),
 
 	entry_count AS (

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- Added a `selfGranted` filter to `GET /permissionGrants`: `true` returns only grants whose grantee user is the user who created the grant, and `false` omits them.
+
 ## 0.44.0 2026-12-10
 
 ### Added

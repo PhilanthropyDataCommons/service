@@ -40,5 +40,60 @@
 				"$ref": "../components/responses/InternalServerError.json"
 			}
 		}
+	},
+	"delete": {
+		"operationId": "deleteApplicationFormById",
+		"summary": "Deletes a specific application form.",
+		"description": "Requires `delete` permission at the `applicationForm` scope on the application form, on its opportunity, or on that opportunity's funder. The form's fields are deleted with it. The deletion does not otherwise cascade: an application form that is used by a proposal version or referenced by a bulk upload task cannot be deleted, and nothing is changed when the request is refused. Permission grants whose context is the application form or one of its fields are removed with it.",
+		"tags": ["Application Forms"],
+		"security": [
+			{
+				"auth": []
+			}
+		],
+		"parameters": [
+			{
+				"name": "applicationFormId",
+				"description": "The PDC-generated ID of an application form to be deleted.",
+				"in": "path",
+				"required": true,
+				"schema": {
+					"$ref": "../components/schemas/id.json"
+				}
+			}
+		],
+		"responses": {
+			"200": {
+				"description": "The deleted application form.",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "../components/schemas/ApplicationForm.json"
+						}
+					}
+				}
+			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
+			"401": {
+				"$ref": "../components/responses/Unauthorized.json"
+			},
+			"403": {
+				"$ref": "../components/responses/Forbidden.json",
+				"description": "The caller may view the application form but may not delete it."
+			},
+			"404": {
+				"$ref": "../components/responses/NotFound.json",
+				"description": "The application form could not be found, or the caller may not view it."
+			},
+			"422": {
+				"$ref": "../components/responses/UnprocessableEntity.json",
+				"description": "The application form is used by a proposal version or referenced by a bulk upload task, so nothing was deleted."
+			},
+			"500": {
+				"$ref": "../components/responses/InternalServerError.json"
+			}
+		}
 	}
 }

@@ -10,6 +10,7 @@ import {
 	loadChangemaker,
 	loadInitiative,
 	loadInitiativeBundle,
+	removeInitiative,
 	updateInitiative,
 } from '../database';
 import {
@@ -158,7 +159,39 @@ const patchInitiative = async (req: Request, res: Response): Promise<void> => {
 		.send(updatedInitiative);
 };
 
+const deleteInitiative = async (req: Request, res: Response): Promise<void> => {
+	if (!isAuthContext(req)) {
+		throw new FailedMiddlewareError('Unexpected lack of auth context.');
+	}
+	const db = getDatabase();
+	const { initiativeId } = coerceParams(req.params);
+	if (!isId(initiativeId)) {
+		throw new InputValidationError('Invalid id parameter.', isId.errors ?? []);
+	}
+
+	await loadInitiative(db, req, initiativeId);
+
+	if (
+		!(await hasInitiativePermission(db, req, {
+			initiativeId,
+			permission: PermissionGrantVerb.DELETE,
+			scope: PermissionGrantEntityType.INITIATIVE,
+		}))
+	) {
+		throw new ForbiddenError(
+			'Authenticated user does not have permission to delete the specified initiative.',
+		);
+	}
+
+	const removedInitiative = await removeInitiative(db, req, initiativeId);
+	res
+		.status(HTTP_STATUS.SUCCESSFUL.OK)
+		.contentType('application/json')
+		.send(removedInitiative);
+};
+
 const initiativesHandlers = {
+	deleteInitiative,
 	getInitiatives,
 	getInitiative,
 	postInitiative,

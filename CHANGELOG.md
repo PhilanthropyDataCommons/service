@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- Added a `DELETE /opportunities/{opportunityId}` endpoint that deletes an opportunity that has no application forms or proposals; it requires `delete` permission at the `opportunity` scope and responds with 422, changing nothing, when the opportunity is still in use.
+- Added a `DELETE /applicationForms/{applicationFormId}` endpoint that deletes an application form and its fields when no proposal version or bulk upload task refers to the form; it requires `delete` permission at the `applicationForm` scope and responds with 422, changing nothing, when the form is still in use.
+- Added a `DELETE /initiatives/{initiativeId}` endpoint that deletes an initiative that has no field values; it requires `delete` permission at the `initiative` scope and responds with 422, changing nothing, when the initiative still has field values.
+
 ## 0.44.0 2026-12-10
 
 ### Added

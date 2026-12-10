@@ -337,9 +337,11 @@ context key).
 |        |                    | View changemaker-proposal associations for the funder's proposals                                                                    |
 | view   | proposalFieldValue | View proposal field values for the funder's proposals                                                                                |
 | create | opportunity        | Create opportunities for the funder                                                                                                  |
+| delete | opportunity        | Delete the funder's opportunities that have no application forms or proposals                                                        |
 | create | proposal           | Create proposals for the funder's opportunities                                                                                      |
 |        |                    | Create bulk upload tasks for the funder's opportunities                                                                              |
 | edit   | applicationForm    | Create application forms for the funder's opportunities, and update their fields                                                     |
+| delete | applicationForm    | Delete application forms (and their fields) for the funder's opportunities, when no proposal version or bulk upload task uses them   |
 | edit   | funder             | Create changemaker-proposal associations                                                                                             |
 | edit   | proposal           | Create proposal versions for the funder's proposals                                                                                  |
 | view   | source             | View the funder's sources                                                                                                            |
@@ -369,6 +371,7 @@ context key).
 | edit   | source                | Update the changemaker's sources                                                                                                          |
 | view   | initiative            | View the changemaker's initiatives                                                                                                        |
 | edit   | initiative            | Create or update initiatives owned by the changemaker                                                                                     |
+| delete | initiative            | Delete the changemaker's initiatives that have no field values                                                                            |
 | view   | initiativeFieldValue  | View field values of the changemaker's initiatives                                                                                        |
 | create | initiativeFieldValue  | Create field values for the changemaker's initiatives                                                                                     |
 | edit   | initiativeFieldValue  | Update field values of the changemaker's initiatives                                                                                      |
@@ -381,18 +384,20 @@ context key). Opportunity permissions inherit from the parent funder, so a
 funder's opportunities. Opportunity-level grants provide more granular control
 for specific opportunities.
 
-| Verb   | Scope              | What It Enables                                                        |
-| ------ | ------------------ | ---------------------------------------------------------------------- |
-| view   | opportunity        | View the specific opportunity                                          |
-| view   | applicationForm    | View application forms (and their fields) for the opportunity          |
-| view   | proposal           | View proposals associated with the opportunity                         |
-|        |                    | View proposal versions for the opportunity's proposals                 |
-|        |                    | View changemaker-proposal associations for the opportunity's proposals |
-| view   | proposalFieldValue | View proposal field values for the opportunity's proposals             |
-| create | proposal           | Create proposals for the specific opportunity                          |
-|        |                    | Create bulk upload tasks for the specific opportunity                  |
-| edit   | applicationForm    | Create application forms for the opportunity, and update their fields  |
-| edit   | proposal           | Create proposal versions for the opportunity's proposals               |
+| Verb   | Scope              | What It Enables                                                                                                         |
+| ------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| view   | opportunity        | View the specific opportunity                                                                                           |
+| view   | applicationForm    | View application forms (and their fields) for the opportunity                                                           |
+| view   | proposal           | View proposals associated with the opportunity                                                                          |
+|        |                    | View proposal versions for the opportunity's proposals                                                                  |
+|        |                    | View changemaker-proposal associations for the opportunity's proposals                                                  |
+| view   | proposalFieldValue | View proposal field values for the opportunity's proposals                                                              |
+| create | proposal           | Create proposals for the specific opportunity                                                                           |
+|        |                    | Create bulk upload tasks for the specific opportunity                                                                   |
+| edit   | applicationForm    | Create application forms for the opportunity, and update their fields                                                   |
+| delete | opportunity        | Delete the opportunity, when it has no application forms or proposals                                                   |
+| delete | applicationForm    | Delete application forms (and their fields) for the opportunity, when no proposal version or bulk upload task uses them |
+| edit   | proposal           | Create proposal versions for the opportunity's proposals                                                                |
 
 ### Application Form Permissions
 
@@ -405,10 +410,11 @@ for specific forms. Application form fields share the permission of their
 parent form — viewing or editing a field is gated by the form's permission,
 not by a separate field-level permission.
 
-| Verb | Scope           | What It Enables                                                                                          |
-| ---- | --------------- | -------------------------------------------------------------------------------------------------------- |
-| view | applicationForm | View the specific application form and its fields                                                        |
-| edit | applicationForm | Update the form's fields' labels, instructions, and input types (via `PATCH /applicationFormFields/:id`) |
+| Verb   | Scope           | What It Enables                                                                                          |
+| ------ | --------------- | -------------------------------------------------------------------------------------------------------- |
+| view   | applicationForm | View the specific application form and its fields                                                        |
+| edit   | applicationForm | Update the form's fields' labels, instructions, and input types (via `PATCH /applicationFormFields/:id`) |
+| delete | applicationForm | Delete the form and its fields, when no proposal version or bulk upload task uses it                     |
 
 ### TerminologySet Permissions
 
@@ -449,6 +455,7 @@ caller who cannot view an initiative receives a 404 rather than a 403.
 | ------ | -------------------- | ----------------------------------------------------------------------- |
 | view   | initiative           | View the specific initiative                                            |
 | edit   | initiative           | Update the initiative's title                                           |
+| delete | initiative           | Delete the initiative, when it has no field values                      |
 | manage | initiative           | Full permissions including managing permission grants on the initiative |
 | view   | initiativeFieldValue | View the initiative's field values                                      |
 | create | initiativeFieldValue | Create field values for the initiative                                  |

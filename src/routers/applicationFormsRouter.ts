@@ -24,5 +24,10 @@ applicationFormsRouter.post(
 	requireAuthentication,
 	applicationFormsHandlers.postApplicationForms,
 );
+applicationFormsRouter.delete(
+	'/:applicationFormId',
+	requireAuthentication,
+	applicationFormsHandlers.deleteApplicationForm,
+);
 
 export { applicationFormsRouter };

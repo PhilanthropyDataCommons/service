@@ -126,6 +126,10 @@
 			"415": {
 				"$ref": "../components/responses/UnsupportedMediaType.json"
 			},
+			"422": {
+				"$ref": "../components/responses/UnprocessableEntity.json",
+				"description": "The new value references a file that does not exist or is not owned by the authenticated user."
+			},
 			"500": {
 				"$ref": "../components/responses/InternalServerError.json"
 			}

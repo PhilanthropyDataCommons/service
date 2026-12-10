@@ -1,12 +1,17 @@
 import { isEmpty } from '../arrays';
-import { hasSourcePermission, loadSource } from '../database';
+import { hasSourcePermission, loadFile, loadSource } from '../database';
 import {
 	getConditionsForScope,
 	getScopesForContextEntityType,
 	PermissionGrantEntityType,
 	PermissionGrantVerb,
 } from '../types';
-import { ForbiddenError, InputValidationError } from '../errors';
+import {
+	ForbiddenError,
+	InputValidationError,
+	NotFoundError,
+	UnprocessableEntityError,
+} from '../errors';
 import type { TinyPg } from 'tinypg';
 import type {
 	AuthContext,
@@ -36,6 +41,23 @@ const assertSourceIsReferenceable = async (
 		throw new ForbiddenError(
 			'Authenticated user does not have permission to reference the specified source.',
 		);
+	}
+};
+
+const assertFileIsAttachable = async (
+	db: TinyPg,
+	authContext: AuthContext,
+	fileId: Id,
+): Promise<void> => {
+	try {
+		await loadFile(db, authContext, fileId);
+	} catch (err: unknown) {
+		if (err instanceof NotFoundError) {
+			throw new UnprocessableEntityError(
+				'The specified file does not exist or was not created by the authenticated user.',
+			);
+		}
+		throw err;
 	}
 };
 
@@ -124,6 +146,7 @@ const assertPermissionGrantHasValidConditions = (
 };
 
 export {
+	assertFileIsAttachable,
 	assertPermissionGrantContextEntityTypeIsSupported,
 	assertPermissionGrantHasValidConditions,
 	assertPermissionGrantHasValidScope,

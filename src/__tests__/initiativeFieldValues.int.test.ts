@@ -12,6 +12,7 @@ import { loadUnifiedAuditLogBundle } from '../database/operations/unifiedAuditLo
 import {
 	createTestBaseField,
 	createTestChangemaker,
+	createTestFile,
 	createTestInitiative,
 	createTestInitiativeFieldValue,
 	createTestSource,
@@ -28,6 +29,7 @@ import {
 	expectArrayContaining,
 	expectNumber,
 	expectObjectContaining,
+	expectString,
 	expectTimestamp,
 } from '../test/asymettricMatchers';
 import {
@@ -1138,6 +1140,68 @@ describe('/initiatives/:initiativeId/fieldValues', () => {
 			});
 		});
 
+		it('returns the file when the field value creator created the file', async () => {
+			const db = getDatabase();
+			const testUserAuthContext = getAuthContext(await loadTestUser(db));
+			const initiative = await createTestInitiative(db, testUserAuthContext);
+			const baseField = await createTestBaseField(db, testUserAuthContext, {
+				category: BaseFieldCategory.PROJECT,
+				dataType: BaseFieldDataType.FILE,
+			});
+			const source = await createTestSource(db, testUserAuthContext);
+			const file = await createTestFile(db, testUserAuthContext);
+
+			const response = await request(app)
+				.post(`/initiatives/${initiative.id}/fieldValues`)
+				.type('application/json')
+				.set(authHeaderWithAdminRole)
+				.send({
+					baseFieldShortCode: baseField.shortCode,
+					sourceId: source.id,
+					value: file.id.toString(),
+					goodAsOf: null,
+				})
+				.expect(201);
+			expect(response.body).toMatchObject({
+				value: file.id.toString(),
+				file: expectObjectContaining({
+					id: file.id,
+					downloadUrl: expectString(),
+				}),
+			});
+		});
+
+		it('does not return a file created by someone other than the field value creator', async () => {
+			const db = getDatabase();
+			const systemUserAuthContext = getAuthContext(
+				await loadSystemUser(db, null),
+			);
+			const testUserAuthContext = getAuthContext(await loadTestUser(db));
+			const initiative = await createTestInitiative(db, testUserAuthContext);
+			const baseField = await createTestBaseField(db, testUserAuthContext, {
+				category: BaseFieldCategory.PROJECT,
+				dataType: BaseFieldDataType.FILE,
+			});
+			const source = await createTestSource(db, testUserAuthContext);
+			const otherUsersFile = await createTestFile(db, systemUserAuthContext);
+
+			const response = await request(app)
+				.post(`/initiatives/${initiative.id}/fieldValues`)
+				.type('application/json')
+				.set(authHeaderWithAdminRole)
+				.send({
+					baseFieldShortCode: baseField.shortCode,
+					sourceId: source.id,
+					value: otherUsersFile.id.toString(),
+					goodAsOf: null,
+				})
+				.expect(201);
+			expect(response.body).toMatchObject({
+				value: otherUsersFile.id.toString(),
+				file: null,
+			});
+		});
+
 		it('marks a value that does not match the base field data type as invalid', async () => {
 			const db = getDatabase();
 			const testUserAuthContext = getAuthContext(await loadTestUser(db));
@@ -1405,6 +1469,76 @@ describe('/initiatives/:initiativeId/fieldValues', () => {
 				...fieldValue,
 				value: 'An updated value.',
 			});
+		});
+
+		it('returns the file when the editor created both the file and the field value', async () => {
+			const db = getDatabase();
+			const testUserAuthContext = getAuthContext(await loadTestUser(db), true);
+			const initiative = await createTestInitiative(db, testUserAuthContext);
+			const baseField = await createTestBaseField(db, testUserAuthContext, {
+				category: BaseFieldCategory.PROJECT,
+				dataType: BaseFieldDataType.FILE,
+			});
+			const fieldValue = await createTestInitiativeFieldValue(
+				db,
+				testUserAuthContext,
+				{
+					initiativeId: initiative.id,
+					baseFieldShortCode: baseField.shortCode,
+				},
+			);
+			const file = await createTestFile(db, testUserAuthContext);
+
+			const response = await request(app)
+				.patch(`/initiatives/${initiative.id}/fieldValues/${fieldValue.id}`)
+				.type('application/json')
+				.set(authHeaderWithAdminRole)
+				.send({ value: file.id.toString() })
+				.expect(200);
+			expect(response.body).toMatchObject({
+				value: file.id.toString(),
+				file: expectObjectContaining({
+					id: file.id,
+					downloadUrl: expectString(),
+				}),
+			});
+		});
+
+		it('returns 422 when the new value references a file the editor did not create', async () => {
+			const db = getDatabase();
+			const systemUserAuthContext = getAuthContext(
+				await loadSystemUser(db, null),
+			);
+			const testUser = await loadTestUser(db);
+			const initiative = await createTestInitiative(db, systemUserAuthContext);
+			const baseField = await createTestBaseField(db, systemUserAuthContext, {
+				category: BaseFieldCategory.PROJECT,
+				dataType: BaseFieldDataType.FILE,
+			});
+			const fieldValue = await createTestInitiativeFieldValue(
+				db,
+				systemUserAuthContext,
+				{
+					initiativeId: initiative.id,
+					baseFieldShortCode: baseField.shortCode,
+				},
+			);
+			const otherUsersFile = await createTestFile(db, systemUserAuthContext);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.INITIATIVE,
+				initiativeId: initiative.id,
+				scope: [PermissionGrantEntityType.INITIATIVE_FIELD_VALUE],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.EDIT],
+			});
+
+			await request(app)
+				.patch(`/initiatives/${initiative.id}/fieldValues/${fieldValue.id}`)
+				.type('application/json')
+				.set(authHeader)
+				.send({ value: otherUsersFile.id.toString() })
+				.expect(422);
 		});
 
 		it('updates goodAsOf and the source', async () => {

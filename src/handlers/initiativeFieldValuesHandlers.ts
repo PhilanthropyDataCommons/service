@@ -15,6 +15,7 @@ import {
 } from '../database';
 import {
 	BaseFieldCategory,
+	BaseFieldDataType,
 	BaseFieldSensitivityClassification,
 	getSelfManageGrantFragment,
 	isAuthContext,
@@ -34,7 +35,10 @@ import {
 import { extractPaginationParameters } from '../queryParameters';
 import { coerceParams } from '../coercion';
 import { fieldValueIsValid } from '../fieldValidation';
-import { assertSourceIsReferenceable } from './assertions';
+import {
+	assertFileIsAttachable,
+	assertSourceIsReferenceable,
+} from './assertions';
 import type { TinyPg } from 'tinypg';
 import type {
 	AuthContext,
@@ -259,15 +263,24 @@ const patchInitiativeFieldValue = async (
 	}
 
 	const value = body.value ?? existingInitiativeFieldValue.value;
+	const {
+		baseField: { dataType },
+	} = existingInitiativeFieldValue;
+	const isValid = fieldValueIsValid(value, dataType);
+	const valueReferencesANewFile =
+		dataType === BaseFieldDataType.FILE &&
+		isValid &&
+		value !== existingInitiativeFieldValue.value;
+	if (valueReferencesANewFile) {
+		await assertFileIsAttachable(db, req, Number(value));
+	}
+
 	const updatedInitiativeFieldValue = await updateInitiativeFieldValue(
 		db,
 		req,
 		{
 			...body,
-			isValid: fieldValueIsValid(
-				value,
-				existingInitiativeFieldValue.baseField.dataType,
-			),
+			isValid,
 		},
 		initiativeId,
 		fieldValueId,

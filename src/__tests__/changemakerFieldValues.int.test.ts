@@ -19,6 +19,7 @@ import {
 import {
 	createTestBaseField,
 	createTestChangemaker,
+	createTestFile,
 	createTestSource,
 } from '../test/factories';
 import { NO_LIMIT, NO_OFFSET } from '../constants';
@@ -29,6 +30,7 @@ import {
 } from '../test/mockJwt';
 import {
 	BaseFieldCategory,
+	BaseFieldDataType,
 	BaseFieldSensitivityClassification,
 	PermissionGrantEntityType,
 	PermissionGrantGranteeType,
@@ -396,6 +398,84 @@ describe('POST /changemakerFieldValues', () => {
 			batchId: batch.id,
 			value: 'Test value from permissioned user',
 			isValid: true,
+		});
+	});
+
+	it('returns the file when the batch creator created the file', async () => {
+		const db = getDatabase();
+		const testUserAuthContext = getAuthContext(await loadTestUser(db), true);
+		const changemaker = await createTestChangemaker(db, testUserAuthContext);
+		const baseField = await createTestBaseField(db, null, {
+			dataType: BaseFieldDataType.FILE,
+		});
+		const source = await createTestSource(db, testUserAuthContext, {
+			changemakerId: changemaker.id,
+		});
+		const batch = await createChangemakerFieldValueBatch(
+			db,
+			testUserAuthContext,
+			{ sourceId: source.id, notes: null },
+		);
+		const file = await createTestFile(db, testUserAuthContext);
+
+		const result = await request(app)
+			.post('/changemakerFieldValues')
+			.type('application/json')
+			.set(adminUserAuthHeader)
+			.send({
+				changemakerId: changemaker.id,
+				baseFieldShortCode: baseField.shortCode,
+				batchId: batch.id,
+				value: file.id.toString(),
+				goodAsOf: null,
+			})
+			.expect(201);
+
+		expect(result.body).toMatchObject({
+			value: file.id.toString(),
+			file: expectObjectContaining({
+				id: file.id,
+				downloadUrl: expectString(),
+			}),
+		});
+	});
+
+	it('does not return a file created by someone other than the batch creator', async () => {
+		const db = getDatabase();
+		const systemUserAuthContext = getAuthContext(
+			await loadSystemUser(db, null),
+		);
+		const testUserAuthContext = getAuthContext(await loadTestUser(db), true);
+		const changemaker = await createTestChangemaker(db, testUserAuthContext);
+		const baseField = await createTestBaseField(db, null, {
+			dataType: BaseFieldDataType.FILE,
+		});
+		const source = await createTestSource(db, testUserAuthContext, {
+			changemakerId: changemaker.id,
+		});
+		const batch = await createChangemakerFieldValueBatch(
+			db,
+			testUserAuthContext,
+			{ sourceId: source.id, notes: null },
+		);
+		const otherUsersFile = await createTestFile(db, systemUserAuthContext);
+
+		const result = await request(app)
+			.post('/changemakerFieldValues')
+			.type('application/json')
+			.set(adminUserAuthHeader)
+			.send({
+				changemakerId: changemaker.id,
+				baseFieldShortCode: baseField.shortCode,
+				batchId: batch.id,
+				value: otherUsersFile.id.toString(),
+				goodAsOf: null,
+			})
+			.expect(201);
+
+		expect(result.body).toMatchObject({
+			value: otherUsersFile.id.toString(),
+			file: null,
 		});
 	});
 

@@ -5,10 +5,12 @@ import {
 	createApplicationForm,
 	createApplicationFormField,
 	getLimitValues,
+	hasApplicationFormPermission,
 	hasOpportunityPermission,
 	loadApplicationForm,
 	loadApplicationFormBundle,
 	loadOpportunity,
+	removeApplicationForm,
 } from '../database';
 import { HTTP_STATUS } from '../constants';
 import {
@@ -178,7 +180,46 @@ const getApplicationFormProposalDataCsv = async (
 		.send(`${labels}\n`);
 };
 
+const deleteApplicationForm = async (
+	req: Request,
+	res: Response,
+): Promise<void> => {
+	if (!isAuthContext(req)) {
+		throw new FailedMiddlewareError('Unexpected lack of auth context.');
+	}
+	const db = getDatabase();
+	const { applicationFormId } = coerceParams(req.params);
+	if (!isId(applicationFormId)) {
+		throw new InputValidationError('Invalid id parameter.', isId.errors ?? []);
+	}
+
+	await loadApplicationForm(db, req, applicationFormId);
+
+	if (
+		!(await hasApplicationFormPermission(db, req, {
+			applicationFormId,
+			permission: PermissionGrantVerb.DELETE,
+			scope: PermissionGrantEntityType.APPLICATION_FORM,
+		}))
+	) {
+		throw new ForbiddenError(
+			'Authenticated user does not have permission to delete the specified application form.',
+		);
+	}
+
+	const removedApplicationForm = await removeApplicationForm(
+		db,
+		req,
+		applicationFormId,
+	);
+	res
+		.status(HTTP_STATUS.SUCCESSFUL.OK)
+		.contentType('application/json')
+		.send(removedApplicationForm);
+};
+
 export const applicationFormsHandlers = {
+	deleteApplicationForm,
 	getApplicationForm,
 	getApplicationFormProposalDataCsv,
 	getApplicationForms,

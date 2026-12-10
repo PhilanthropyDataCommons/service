@@ -15,4 +15,5 @@ export * from './extractPermissionGrantSortParameters';
 export * from './extractProposalParameters';
 export * from './extractScopeParameters';
 export * from './extractSearchParameters';
+export * from './extractSelfGrantedParameters';
 export * from './extractVerbParameters';

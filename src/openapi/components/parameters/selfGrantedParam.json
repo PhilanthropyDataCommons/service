@@ -1,0 +1,9 @@
+{
+	"schema": {
+		"type": "boolean"
+	},
+	"in": "query",
+	"name": "selfGranted",
+	"required": false,
+	"description": "When `true`, limits results to permission grants whose grantee user is the user who created the grant. When `false`, omits those permission grants."
+}

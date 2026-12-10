@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Added filtering (`contextEntityType`, `scope`, `createdBy`, `granteeUser`, `granteeOrganization`) and sorting (`_sort`) to `GET /permissionGrants`.
+- Added a `selfGranted` filter to `GET /permissionGrants`: `true` returns only grants whose grantee user is the user who created the grant, and `false` omits them.
 
 ### Changed
 

@@ -50,6 +50,9 @@
 				"$ref": "../components/parameters/granteeOrganizationParam.json"
 			},
 			{
+				"$ref": "../components/parameters/selfGrantedParam.json"
+			},
+			{
 				"$ref": "../components/parameters/permissionGrantSortParam.json"
 			}
 		],

@@ -1471,6 +1471,76 @@ describe('/initiatives/:initiativeId/fieldValues', () => {
 			});
 		});
 
+		it('returns the file when the editor created both the file and the field value', async () => {
+			const db = getDatabase();
+			const testUserAuthContext = getAuthContext(await loadTestUser(db), true);
+			const initiative = await createTestInitiative(db, testUserAuthContext);
+			const baseField = await createTestBaseField(db, testUserAuthContext, {
+				category: BaseFieldCategory.PROJECT,
+				dataType: BaseFieldDataType.FILE,
+			});
+			const fieldValue = await createTestInitiativeFieldValue(
+				db,
+				testUserAuthContext,
+				{
+					initiativeId: initiative.id,
+					baseFieldShortCode: baseField.shortCode,
+				},
+			);
+			const file = await createTestFile(db, testUserAuthContext);
+
+			const response = await request(app)
+				.patch(`/initiatives/${initiative.id}/fieldValues/${fieldValue.id}`)
+				.type('application/json')
+				.set(authHeaderWithAdminRole)
+				.send({ value: file.id.toString() })
+				.expect(200);
+			expect(response.body).toMatchObject({
+				value: file.id.toString(),
+				file: expectObjectContaining({
+					id: file.id,
+					downloadUrl: expectString(),
+				}),
+			});
+		});
+
+		it('returns 422 when the new value references a file the editor did not create', async () => {
+			const db = getDatabase();
+			const systemUserAuthContext = getAuthContext(
+				await loadSystemUser(db, null),
+			);
+			const testUser = await loadTestUser(db);
+			const initiative = await createTestInitiative(db, systemUserAuthContext);
+			const baseField = await createTestBaseField(db, systemUserAuthContext, {
+				category: BaseFieldCategory.PROJECT,
+				dataType: BaseFieldDataType.FILE,
+			});
+			const fieldValue = await createTestInitiativeFieldValue(
+				db,
+				systemUserAuthContext,
+				{
+					initiativeId: initiative.id,
+					baseFieldShortCode: baseField.shortCode,
+				},
+			);
+			const otherUsersFile = await createTestFile(db, systemUserAuthContext);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.INITIATIVE,
+				initiativeId: initiative.id,
+				scope: [PermissionGrantEntityType.INITIATIVE_FIELD_VALUE],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.EDIT],
+			});
+
+			await request(app)
+				.patch(`/initiatives/${initiative.id}/fieldValues/${fieldValue.id}`)
+				.type('application/json')
+				.set(authHeader)
+				.send({ value: otherUsersFile.id.toString() })
+				.expect(422);
+		});
+
 		it('updates goodAsOf and the source', async () => {
 			const db = getDatabase();
 			const testUserAuthContext = getAuthContext(await loadTestUser(db));

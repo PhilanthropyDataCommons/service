@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Changemaker and initiative field values now return a `file` only when that file was created by the field value's creator (for changemaker field values, the creator of their batch), matching proposal field values. Previously any caller who could create a field value could obtain another user's file by its id.
+- `PATCH /initiatives/{initiativeId}/fieldValues/{fieldValueId}` now returns a 422 response when the new value references a file not created by the caller.
 
 ## 0.43.0 2026-11-19
 

@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Request bodies over the size limit or with too many form parameters now receive a 413 response instead of a 500.
 - Request bodies with an unsupported charset or content encoding now receive a 415 response instead of a 500.
 
+### Security
+
+- Changemaker and initiative field values now return a `file` only when that file was created by the field value's creator (for changemaker field values, the creator of their batch), matching proposal field values. Previously any caller who could create a field value could obtain another user's file by its id.
+
 ## 0.43.0 2026-11-19
 
 ### Added

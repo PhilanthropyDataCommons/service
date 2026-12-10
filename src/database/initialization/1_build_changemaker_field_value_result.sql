@@ -13,6 +13,7 @@ DECLARE
 	is_file_field BOOLEAN;
 	base_field_json JSONB;
 	batch_json JSONB;
+	batch_created_by UUID;
 BEGIN
 	PERFORM assert_changemaker_field_value_not_forbidden(changemaker_field_value);
 
@@ -23,12 +24,14 @@ BEGIN
 	FROM base_fields
 	WHERE base_fields.short_code = changemaker_field_value.base_field_short_code;
 
-	SELECT changemaker_field_value_batch_to_json(
-		changemaker_field_value_batches.*,
-		auth_context_id,
-		auth_context_is_administrator
-	)
-	INTO batch_json
+	SELECT
+		changemaker_field_value_batch_to_json(
+			changemaker_field_value_batches.*,
+			auth_context_id,
+			auth_context_is_administrator
+		),
+		changemaker_field_value_batches.created_by
+	INTO batch_json, batch_created_by
 	FROM changemaker_field_value_batches
 	WHERE changemaker_field_value_batches.id = changemaker_field_value.batch_id;
 
@@ -36,7 +39,9 @@ BEGIN
 		changemaker_field_value,
 		base_field_json,
 		batch_json,
-		changemaker_field_value_file_to_json(changemaker_field_value, is_file_field)
+		changemaker_field_value_file_to_json(
+			changemaker_field_value, is_file_field, batch_created_by
+		)
 	);
 END;
 $$ LANGUAGE plpgsql STABLE;

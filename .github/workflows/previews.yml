@@ -202,7 +202,7 @@ jobs:
                 - key: S3_ENDPOINT
                   scope: RUN_AND_BUILD_TIME
                   value: https://nyc3.digitaloceanspaces.com
-                - key: S3_PATH_STYLE
+                - key: S3_FORCE_PATH_STYLE
                   scope: RUN_AND_BUILD_TIME
                   value: "false"
                 - key: S3_REGION

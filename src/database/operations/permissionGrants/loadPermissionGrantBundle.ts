@@ -25,6 +25,7 @@ const loadPermissionGrantBundle = generateLoadBundleOperation<
 		createdBy: KeycloakId | undefined,
 		granteeUserKeycloakUserId: KeycloakId | undefined,
 		granteeKeycloakOrganizationId: KeycloakId | undefined,
+		selfGranted: boolean | undefined,
 		sortField: PermissionGrantSortField | undefined,
 		sortDirection: SortDirection | undefined,
 	]
@@ -40,6 +41,7 @@ const loadPermissionGrantBundle = generateLoadBundleOperation<
 	'createdBy',
 	'granteeUserKeycloakUserId',
 	'granteeKeycloakOrganizationId',
+	'selfGranted',
 	'sortField',
 	'sortDirection',
 ]);

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { app } from '../app';
 import {
+	createApplicationForm,
 	getDatabase,
 	createEphemeralUserGroupAssociation,
 	loadPermissionGrantBundle,
@@ -10,7 +11,11 @@ import {
 	createPermissionGrant,
 	loadSystemUser,
 } from '../database';
-import { createTestFunder, createTestOpportunity } from '../test/factories';
+import {
+	createTestFunder,
+	createTestOpportunity,
+	createTestProposal,
+} from '../test/factories';
 import { NO_LIMIT, NO_OFFSET } from '../constants';
 import { getAuthContext, loadTestUser } from '../test/utils';
 import {
@@ -464,6 +469,170 @@ describe('/opportunities', () => {
 				name: 'InputValidationError',
 				details: expectArray(),
 			});
+		});
+	});
+
+	describe('DELETE /:opportunityId', () => {
+		it('requires authentication', async () => {
+			await request(app).delete('/opportunities/1').expect(401);
+		});
+
+		it('returns 400 when id is not numeric', async () => {
+			const response = await request(app)
+				.delete('/opportunities/not_a_valid_id')
+				.set(authHeaderWithAdminRole)
+				.expect(400);
+			expect(response.body).toMatchObject({
+				name: 'InputValidationError',
+				details: expectArray(),
+			});
+		});
+
+		it('returns 404 when the opportunity does not exist', async () => {
+			await request(app)
+				.delete('/opportunities/9001')
+				.set(authHeaderWithAdminRole)
+				.expect(404);
+		});
+
+		it('returns 404 when a non-admin caller cannot view the opportunity', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+
+			await request(app)
+				.delete(`/opportunities/${opportunity.id}`)
+				.set(authHeader)
+				.expect(404);
+		});
+
+		it('returns 403 when a non-admin caller can view but lacks delete permission', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const testUser = await loadTestUser(db);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.OPPORTUNITY,
+				opportunityId: opportunity.id,
+				scope: [PermissionGrantEntityType.OPPORTUNITY],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.EDIT],
+			});
+			const before = await loadTableMetrics(db, 'opportunities');
+
+			await request(app)
+				.delete(`/opportunities/${opportunity.id}`)
+				.set(authHeader)
+				.expect(403);
+
+			const after = await loadTableMetrics(db, 'opportunities');
+			expect(after.count).toEqual(before.count);
+		});
+
+		it('deletes the opportunity when a non-admin caller has delete permission', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const testUser = await loadTestUser(db);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.OPPORTUNITY,
+				opportunityId: opportunity.id,
+				scope: [PermissionGrantEntityType.OPPORTUNITY],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.DELETE],
+			});
+			const { body: existing } = (await request(app)
+				.get(`/opportunities/${opportunity.id}`)
+				.set(authHeader)
+				.expect(200)) as { body: unknown };
+			const before = await loadTableMetrics(db, 'opportunities');
+
+			const response = await request(app)
+				.delete(`/opportunities/${opportunity.id}`)
+				.set(authHeader)
+				.expect(200);
+
+			const after = await loadTableMetrics(db, 'opportunities');
+			expect(response.body).toEqual(existing);
+			expect(after.count).toEqual(before.count - 1);
+			await request(app)
+				.get(`/opportunities/${opportunity.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(404);
+		});
+
+		it('returns 422 and deletes nothing when the opportunity has a proposal', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			await createTestProposal(db, systemUserAuthContext, {
+				opportunityId: opportunity.id,
+			});
+			const opportunitiesBefore = await loadTableMetrics(db, 'opportunities');
+			const proposalsBefore = await loadTableMetrics(db, 'proposals');
+
+			const response = await request(app)
+				.delete(`/opportunities/${opportunity.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(422);
+
+			expect(response.body).toMatchObject({ name: 'DatabaseError' });
+			expect((await loadTableMetrics(db, 'opportunities')).count).toEqual(
+				opportunitiesBefore.count,
+			);
+			expect((await loadTableMetrics(db, 'proposals')).count).toEqual(
+				proposalsBefore.count,
+			);
+		});
+
+		it('returns 422 and deletes nothing when the opportunity has an application form', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			await createApplicationForm(db, systemUserAuthContext, {
+				opportunityId: opportunity.id,
+				name: null,
+			});
+			const opportunitiesBefore = await loadTableMetrics(db, 'opportunities');
+			const applicationFormsBefore = await loadTableMetrics(
+				db,
+				'application_forms',
+			);
+
+			const response = await request(app)
+				.delete(`/opportunities/${opportunity.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(422);
+
+			expect(response.body).toMatchObject({ name: 'DatabaseError' });
+			expect((await loadTableMetrics(db, 'opportunities')).count).toEqual(
+				opportunitiesBefore.count,
+			);
+			expect((await loadTableMetrics(db, 'application_forms')).count).toEqual(
+				applicationFormsBefore.count,
+			);
 		});
 	});
 });

@@ -5,6 +5,7 @@ import {
 	createApplicationFormField,
 	createOrUpdateBaseField,
 	createPermissionGrant,
+	createProposalVersion,
 	getDatabase,
 	loadPermissionGrantBundle,
 	loadSystemUser,
@@ -15,6 +16,8 @@ import {
 	createTestBaseField,
 	createTestFunder,
 	createTestOpportunity,
+	createTestProposal,
+	createTestSource,
 } from '../test/factories';
 import {
 	BaseFieldSensitivityClassification,
@@ -1165,6 +1168,254 @@ describe('/applicationForms', () => {
 				name: 'UnknownError',
 				details: expectArray(),
 			});
+		});
+	});
+
+	describe('DELETE /:applicationFormId', () => {
+		it('requires authentication', async () => {
+			await request(app).delete('/applicationForms/1').expect(401);
+		});
+
+		it('returns 400 when id is not numeric', async () => {
+			const response = await request(app)
+				.delete('/applicationForms/not_a_valid_id')
+				.set(authHeaderWithAdminRole)
+				.expect(400);
+			expect(response.body).toMatchObject({
+				name: 'InputValidationError',
+				details: expectArray(),
+			});
+		});
+
+		it('returns 404 when the application form does not exist', async () => {
+			await request(app)
+				.delete('/applicationForms/9001')
+				.set(authHeaderWithAdminRole)
+				.expect(404);
+		});
+
+		it('returns 404 when a non-admin caller cannot view the application form', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			const applicationForm = await createApplicationForm(
+				db,
+				systemUserAuthContext,
+				{
+					opportunityId: opportunity.id,
+					name: null,
+				},
+			);
+			const baseField = await createTestBaseField(db, null);
+			await createApplicationFormField(db, null, {
+				applicationFormId: applicationForm.id,
+				baseFieldShortCode: baseField.shortCode,
+				position: 1,
+				label: 'Name of Organization',
+				instructions: null,
+				inputType: null,
+			});
+
+			await request(app)
+				.delete(`/applicationForms/${applicationForm.id}`)
+				.set(authHeader)
+				.expect(404);
+		});
+
+		it('returns 403 when a non-admin caller can view but lacks delete permission', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const testUser = await loadTestUser(db);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			const applicationForm = await createApplicationForm(
+				db,
+				systemUserAuthContext,
+				{
+					opportunityId: opportunity.id,
+					name: null,
+				},
+			);
+			const baseField = await createTestBaseField(db, null);
+			await createApplicationFormField(db, null, {
+				applicationFormId: applicationForm.id,
+				baseFieldShortCode: baseField.shortCode,
+				position: 1,
+				label: 'Name of Organization',
+				instructions: null,
+				inputType: null,
+			});
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.APPLICATION_FORM,
+				applicationFormId: applicationForm.id,
+				scope: [PermissionGrantEntityType.APPLICATION_FORM],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.EDIT],
+			});
+			const before = await loadTableMetrics(db, 'application_forms');
+
+			await request(app)
+				.delete(`/applicationForms/${applicationForm.id}`)
+				.set(authHeader)
+				.expect(403);
+
+			const after = await loadTableMetrics(db, 'application_forms');
+			expect(after.count).toEqual(before.count);
+		});
+
+		it('deletes the application form when a non-admin caller has delete permission', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const testUser = await loadTestUser(db);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			const applicationForm = await createApplicationForm(
+				db,
+				systemUserAuthContext,
+				{
+					opportunityId: opportunity.id,
+					name: null,
+				},
+			);
+			const baseField = await createTestBaseField(db, null);
+			await createApplicationFormField(db, null, {
+				applicationFormId: applicationForm.id,
+				baseFieldShortCode: baseField.shortCode,
+				position: 1,
+				label: 'Name of Organization',
+				instructions: null,
+				inputType: null,
+			});
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.APPLICATION_FORM,
+				applicationFormId: applicationForm.id,
+				scope: [PermissionGrantEntityType.APPLICATION_FORM],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.DELETE],
+			});
+			const { body: existing } = (await request(app)
+				.get(`/applicationForms/${applicationForm.id}`)
+				.set(authHeader)
+				.expect(200)) as { body: unknown };
+			const before = await loadTableMetrics(db, 'application_forms');
+
+			const response = await request(app)
+				.delete(`/applicationForms/${applicationForm.id}`)
+				.set(authHeader)
+				.expect(200);
+
+			const after = await loadTableMetrics(db, 'application_forms');
+			expect(response.body).toEqual(existing);
+			expect(after.count).toEqual(before.count - 1);
+			await request(app)
+				.get(`/applicationForms/${applicationForm.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(404);
+		});
+
+		it('deletes the fields of the deleted application form', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			const applicationForm = await createApplicationForm(
+				db,
+				systemUserAuthContext,
+				{
+					opportunityId: opportunity.id,
+					name: null,
+				},
+			);
+			const baseField = await createTestBaseField(db, null);
+			await createApplicationFormField(db, null, {
+				applicationFormId: applicationForm.id,
+				baseFieldShortCode: baseField.shortCode,
+				position: 1,
+				label: 'Name of Organization',
+				instructions: null,
+				inputType: null,
+			});
+			const before = await loadTableMetrics(db, 'application_form_fields');
+
+			await request(app)
+				.delete(`/applicationForms/${applicationForm.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(200);
+
+			const after = await loadTableMetrics(db, 'application_form_fields');
+			expect(after.count).toEqual(before.count - 1);
+		});
+
+		it('returns 422 and deletes nothing when a proposal version uses the application form', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			const applicationForm = await createApplicationForm(
+				db,
+				systemUserAuthContext,
+				{
+					opportunityId: opportunity.id,
+					name: null,
+				},
+			);
+			const baseField = await createTestBaseField(db, null);
+			await createApplicationFormField(db, null, {
+				applicationFormId: applicationForm.id,
+				baseFieldShortCode: baseField.shortCode,
+				position: 1,
+				label: 'Name of Organization',
+				instructions: null,
+				inputType: null,
+			});
+			const proposal = await createTestProposal(db, systemUserAuthContext, {
+				opportunityId: opportunity.id,
+			});
+			const source = await createTestSource(db, systemUserAuthContext);
+			await createProposalVersion(db, systemUserAuthContext, {
+				proposalId: proposal.id,
+				applicationFormId: applicationForm.id,
+				sourceId: source.id,
+			});
+			const applicationFormsBefore = await loadTableMetrics(
+				db,
+				'application_forms',
+			);
+			const applicationFormFieldsBefore = await loadTableMetrics(
+				db,
+				'application_form_fields',
+			);
+
+			const response = await request(app)
+				.delete(`/applicationForms/${applicationForm.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(422);
+
+			expect(response.body).toMatchObject({ name: 'DatabaseError' });
+			expect((await loadTableMetrics(db, 'application_forms')).count).toEqual(
+				applicationFormsBefore.count,
+			);
+			expect(
+				(await loadTableMetrics(db, 'application_form_fields')).count,
+			).toEqual(applicationFormFieldsBefore.count);
 		});
 	});
 });

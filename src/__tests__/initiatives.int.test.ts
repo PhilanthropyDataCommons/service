@@ -8,7 +8,11 @@ import {
 	loadTableMetrics,
 } from '../database';
 import { loadUnifiedAuditLogBundle } from '../database/operations/unifiedAuditLogs';
-import { createTestChangemaker, createTestInitiative } from '../test/factories';
+import {
+	createTestChangemaker,
+	createTestInitiative,
+	createTestInitiativeFieldValue,
+} from '../test/factories';
 import { NO_LIMIT, NO_OFFSET } from '../constants';
 import {
 	getAuthContext,
@@ -606,6 +610,129 @@ describe('/initiatives', () => {
 					userIsAdministrator: true,
 				}),
 			);
+		});
+	});
+
+	describe('DELETE /:initiativeId', () => {
+		it('requires authentication', async () => {
+			await request(app).delete('/initiatives/1').expect(401);
+		});
+
+		it('returns 400 when id is not numeric', async () => {
+			const response = await request(app)
+				.delete('/initiatives/not_a_valid_id')
+				.set(authHeaderWithAdminRole)
+				.expect(400);
+			expect(response.body).toMatchObject({
+				name: 'InputValidationError',
+				details: expectArray(),
+			});
+		});
+
+		it('returns 404 when the initiative does not exist', async () => {
+			await request(app)
+				.delete('/initiatives/9001')
+				.set(authHeaderWithAdminRole)
+				.expect(404);
+		});
+
+		it('returns 404 when a non-admin caller cannot view the initiative', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const initiative = await createTestInitiative(db, systemUserAuthContext);
+
+			await request(app)
+				.delete(`/initiatives/${initiative.id}`)
+				.set(authHeader)
+				.expect(404);
+		});
+
+		it('returns 403 when a non-admin caller can view but lacks delete permission', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const testUser = await loadTestUser(db);
+			const initiative = await createTestInitiative(db, systemUserAuthContext);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.INITIATIVE,
+				initiativeId: initiative.id,
+				scope: [PermissionGrantEntityType.INITIATIVE],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.EDIT],
+			});
+			const before = await loadTableMetrics(db, 'initiatives');
+
+			await request(app)
+				.delete(`/initiatives/${initiative.id}`)
+				.set(authHeader)
+				.expect(403);
+
+			const after = await loadTableMetrics(db, 'initiatives');
+			expect(after.count).toEqual(before.count);
+		});
+
+		it('deletes the initiative when a non-admin caller has delete permission', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const testUser = await loadTestUser(db);
+			const initiative = await createTestInitiative(db, systemUserAuthContext);
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.INITIATIVE,
+				initiativeId: initiative.id,
+				scope: [PermissionGrantEntityType.INITIATIVE],
+				verbs: [PermissionGrantVerb.VIEW, PermissionGrantVerb.DELETE],
+			});
+			const { body: existing } = (await request(app)
+				.get(`/initiatives/${initiative.id}`)
+				.set(authHeader)
+				.expect(200)) as { body: unknown };
+			const before = await loadTableMetrics(db, 'initiatives');
+
+			const response = await request(app)
+				.delete(`/initiatives/${initiative.id}`)
+				.set(authHeader)
+				.expect(200);
+
+			const after = await loadTableMetrics(db, 'initiatives');
+			expect(response.body).toEqual(existing);
+			expect(after.count).toEqual(before.count - 1);
+			await request(app)
+				.get(`/initiatives/${initiative.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(404);
+		});
+
+		it('returns 422 and deletes nothing when the initiative has field values', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const initiative = await createTestInitiative(db, systemUserAuthContext);
+			await createTestInitiativeFieldValue(db, systemUserAuthContext, {
+				initiativeId: initiative.id,
+			});
+			const initiativesBefore = await loadTableMetrics(db, 'initiatives');
+			const initiativeFieldValuesBefore = await loadTableMetrics(
+				db,
+				'initiative_field_values',
+			);
+
+			const response = await request(app)
+				.delete(`/initiatives/${initiative.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(422);
+
+			expect(response.body).toMatchObject({ name: 'DatabaseError' });
+			expect((await loadTableMetrics(db, 'initiatives')).count).toEqual(
+				initiativesBefore.count,
+			);
+			expect(
+				(await loadTableMetrics(db, 'initiative_field_values')).count,
+			).toEqual(initiativeFieldValuesBefore.count);
 		});
 	});
 });

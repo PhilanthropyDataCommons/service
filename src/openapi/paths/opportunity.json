@@ -40,5 +40,60 @@
 				"$ref": "../components/responses/InternalServerError.json"
 			}
 		}
+	},
+	"delete": {
+		"operationId": "deleteOpportunityById",
+		"summary": "Deletes a specific opportunity.",
+		"description": "Requires `delete` permission at the `opportunity` scope on the opportunity or on its funder. The deletion does not cascade: an opportunity that still has application forms or proposals cannot be deleted, and nothing is changed when the request is refused. Permission grants whose context is the opportunity are removed with it.",
+		"tags": ["Opportunities"],
+		"security": [
+			{
+				"auth": []
+			}
+		],
+		"parameters": [
+			{
+				"name": "opportunityId",
+				"description": "The PDC-generated ID of an opportunity to be deleted.",
+				"in": "path",
+				"required": true,
+				"schema": {
+					"$ref": "../components/schemas/id.json"
+				}
+			}
+		],
+		"responses": {
+			"200": {
+				"description": "The deleted opportunity.",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "../components/schemas/Opportunity.json"
+						}
+					}
+				}
+			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
+			"401": {
+				"$ref": "../components/responses/Unauthorized.json"
+			},
+			"403": {
+				"$ref": "../components/responses/Forbidden.json",
+				"description": "The caller may view the opportunity but may not delete it."
+			},
+			"404": {
+				"$ref": "../components/responses/NotFound.json",
+				"description": "The opportunity could not be found, or the caller may not view it."
+			},
+			"422": {
+				"$ref": "../components/responses/UnprocessableEntity.json",
+				"description": "The opportunity still has application forms or proposals, so nothing was deleted."
+			},
+			"500": {
+				"$ref": "../components/responses/InternalServerError.json"
+			}
+		}
 	}
 }

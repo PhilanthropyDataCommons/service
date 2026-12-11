@@ -112,5 +112,60 @@
 				"$ref": "../components/responses/InternalServerError.json"
 			}
 		}
+	},
+	"delete": {
+		"operationId": "deleteInitiativeById",
+		"summary": "Deletes a specific initiative.",
+		"description": "Requires `delete` permission at the `initiative` scope on the initiative or on its changemaker. The deletion does not cascade: an initiative that still has field values cannot be deleted, and nothing is changed when the request is refused. Permission grants whose context is the initiative are removed with it.",
+		"tags": ["Initiatives"],
+		"security": [
+			{
+				"auth": []
+			}
+		],
+		"parameters": [
+			{
+				"name": "initiativeId",
+				"description": "The PDC-generated ID of an initiative to be deleted.",
+				"in": "path",
+				"required": true,
+				"schema": {
+					"$ref": "../components/schemas/id.json"
+				}
+			}
+		],
+		"responses": {
+			"200": {
+				"description": "The deleted initiative.",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "../components/schemas/Initiative.json"
+						}
+					}
+				}
+			},
+			"400": {
+				"$ref": "../components/responses/InputValidation.json"
+			},
+			"401": {
+				"$ref": "../components/responses/Unauthorized.json"
+			},
+			"403": {
+				"$ref": "../components/responses/Forbidden.json",
+				"description": "The caller may view the initiative but may not delete it."
+			},
+			"404": {
+				"$ref": "../components/responses/NotFound.json",
+				"description": "The initiative could not be found, or the caller may not view it."
+			},
+			"422": {
+				"$ref": "../components/responses/UnprocessableEntity.json",
+				"description": "The initiative still has field values, so nothing was deleted."
+			},
+			"500": {
+				"$ref": "../components/responses/InternalServerError.json"
+			}
+		}
 	}
 }

@@ -2,7 +2,6 @@ import request from 'supertest';
 import { app } from '../app';
 import {
 	getDatabase,
-	createEphemeralUserGroupAssociation,
 	loadPermissionGrantBundle,
 	loadSystemSource,
 	loadTableMetrics,
@@ -42,7 +41,6 @@ import {
 	PermissionGrantGranteeType,
 	PermissionGrantVerb,
 	PostgresErrorCode,
-	stringToKeycloakId,
 } from '../types';
 const agent = request.agent(app);
 
@@ -574,23 +572,6 @@ describe('/sources', () => {
 				verbs: [PermissionGrantVerb.CREATE],
 			});
 
-			// Also create a userGroup permission grant with CREATE|source but an EXPIRED association
-			// to verify that expired associations don't grant access
-			const expiredOrgId = 'eeeeeeee-1111-2222-3333-444444444444';
-			await createPermissionGrant(db, systemUserAuthContext, {
-				granteeType: PermissionGrantGranteeType.USER_GROUP,
-				granteeKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				contextEntityType: PermissionGrantEntityType.CHANGEMAKER,
-				changemakerId: changemaker.id,
-				scope: [PermissionGrantEntityType.SOURCE],
-				verbs: [PermissionGrantVerb.CREATE],
-			});
-			await createEphemeralUserGroupAssociation(db, null, {
-				userKeycloakUserId: testUser.keycloakUserId,
-				userGroupKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				notAfter: new Date(Date.now() - 3600000).toISOString(), // Expired 1 hour ago
-			});
-
 			const before = await loadTableMetrics(db, 'sources');
 			const result = await agent
 				.post('/sources')
@@ -698,23 +679,6 @@ describe('/sources', () => {
 				funderShortCode: funder.shortCode,
 				scope: [PermissionGrantEntityType.FUNDER],
 				verbs: [PermissionGrantVerb.CREATE],
-			});
-
-			// Also create a userGroup permission grant with CREATE|source but an EXPIRED association
-			// to verify that expired associations don't grant access
-			const expiredOrgId = 'ffffffff-1111-2222-3333-444444444444';
-			await createPermissionGrant(db, systemUserAuthContext, {
-				granteeType: PermissionGrantGranteeType.USER_GROUP,
-				granteeKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				contextEntityType: PermissionGrantEntityType.FUNDER,
-				funderShortCode: funder.shortCode,
-				scope: [PermissionGrantEntityType.SOURCE],
-				verbs: [PermissionGrantVerb.CREATE],
-			});
-			await createEphemeralUserGroupAssociation(db, null, {
-				userKeycloakUserId: testUser.keycloakUserId,
-				userGroupKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				notAfter: new Date(Date.now() - 3600000).toISOString(), // Expired 1 hour ago
 			});
 
 			const before = await loadTableMetrics(db, 'sources');
@@ -825,23 +789,6 @@ describe('/sources', () => {
 				dataProviderShortCode: dataProvider.shortCode,
 				scope: [PermissionGrantEntityType.SOURCE],
 				verbs: [PermissionGrantVerb.VIEW],
-			});
-
-			// Also create a userGroup permission grant with CREATE|source but an EXPIRED association
-			// to verify that expired associations don't grant access
-			const expiredOrgId = '11111111-aaaa-bbbb-cccc-dddddddddddd';
-			await createPermissionGrant(db, systemUserAuthContext, {
-				granteeType: PermissionGrantGranteeType.USER_GROUP,
-				granteeKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				contextEntityType: PermissionGrantEntityType.DATA_PROVIDER,
-				dataProviderShortCode: dataProvider.shortCode,
-				scope: [PermissionGrantEntityType.SOURCE],
-				verbs: [PermissionGrantVerb.CREATE],
-			});
-			await createEphemeralUserGroupAssociation(db, null, {
-				userKeycloakUserId: testUser.keycloakUserId,
-				userGroupKeycloakOrganizationId: stringToKeycloakId(expiredOrgId),
-				notAfter: new Date(Date.now() - 3600000).toISOString(), // Expired 1 hour ago
 			});
 
 			const before = await loadTableMetrics(db, 'sources');

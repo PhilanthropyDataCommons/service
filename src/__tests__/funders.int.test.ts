@@ -200,6 +200,34 @@ describe('/funders', () => {
 			});
 		});
 
+		it('matches every word of a multi-word search regardless of order', async () => {
+			const db = getDatabase();
+			const testUser = await loadTestUser(db);
+			const testUserAuthContext = getAuthContext(testUser);
+			await createTestFunder(db, testUserAuthContext, {
+				shortCode: 'greenFund',
+				name: 'Green Environment Fund',
+			});
+			await createTestFunder(db, testUserAuthContext, {
+				shortCode: 'greenTech',
+				name: 'Green Technology Grants',
+			});
+
+			const response = await agent
+				.get('/funders')
+				.query({ _content: 'fund green' })
+				.set(authHeader)
+				.expect(200);
+			expect(response.body).toEqual({
+				total: 1,
+				entries: [
+					expectObjectContaining({
+						shortCode: 'greenFund',
+					}),
+				],
+			});
+		});
+
 		it('returns only collaborative funders when isCollaborative=true is provided', async () => {
 			const db = getDatabase();
 			const testUser = await loadTestUser(db);

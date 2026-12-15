@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+- The `_content` search parameter on `GET /changemakers`, `GET /funders`, and `GET /proposals` now follows web search syntax. Previously every search was treated as a single quoted phrase, so multi-word searches only matched those words adjacent and in order, and `or` and `-` had no effect. Providing `_content` more than once now results in a 400 response.
+
 ## 0.44.0 2026-12-10
 
 ### Added

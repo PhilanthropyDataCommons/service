@@ -510,6 +510,105 @@ describe('/changemakers', () => {
 			});
 		});
 
+		it('matches every word of a multi-word search regardless of order', async () => {
+			const db = getDatabase();
+			const testUser = await loadTestUser(db);
+			const testUserAuthContext = getAuthContext(testUser);
+			await createChangemaker(db, testUserAuthContext, {
+				taxId: '11-1111111',
+				name: 'Community Garden Foundation',
+				keycloakOrganizationId: null,
+			});
+			await createChangemaker(db, testUserAuthContext, {
+				taxId: '22-2222222',
+				name: 'Garden Supply Company',
+				keycloakOrganizationId: null,
+			});
+			const response = await request(app)
+				.get('/changemakers')
+				.query({ _content: 'garden community' })
+				.set(adminUserAuthHeader)
+				.expect(200);
+			expect(response.body).toEqual({
+				total: 1,
+				entries: [
+					expectObjectContaining({
+						name: 'Community Garden Foundation',
+					}),
+				],
+			});
+		});
+
+		it('supports web search syntax in the search', async () => {
+			const db = getDatabase();
+			const testUser = await loadTestUser(db);
+			const testUserAuthContext = getAuthContext(testUser);
+			await createChangemaker(db, testUserAuthContext, {
+				taxId: '11-1111111',
+				name: 'Community Garden Foundation',
+				keycloakOrganizationId: null,
+			});
+			await createChangemaker(db, testUserAuthContext, {
+				taxId: '22-2222222',
+				name: 'Garden Supply Company',
+				keycloakOrganizationId: null,
+			});
+			await createChangemaker(db, testUserAuthContext, {
+				taxId: '33-3333333',
+				name: 'Solar Energy Cooperative',
+				keycloakOrganizationId: null,
+			});
+			const exclusionResponse = await request(app)
+				.get('/changemakers')
+				.query({ _content: 'garden -foundation' })
+				.set(adminUserAuthHeader)
+				.expect(200);
+			expect(exclusionResponse.body).toEqual({
+				total: 1,
+				entries: [
+					expectObjectContaining({
+						name: 'Garden Supply Company',
+					}),
+				],
+			});
+			const alternationResponse = await request(app)
+				.get('/changemakers')
+				.query({ _content: 'foundation or solar' })
+				.set(adminUserAuthHeader)
+				.expect(200);
+			expect(alternationResponse.body).toEqual({
+				total: 2,
+				entries: [
+					expectObjectContaining({
+						name: 'Solar Energy Cooperative',
+					}),
+					expectObjectContaining({
+						name: 'Community Garden Foundation',
+					}),
+				],
+			});
+			const phraseResponse = await request(app)
+				.get('/changemakers')
+				.query({ _content: '"garden community"' })
+				.set(adminUserAuthHeader)
+				.expect(200);
+			expect(phraseResponse.body).toEqual({
+				total: 0,
+				entries: [],
+			});
+		});
+
+		it('returns 400 bad request when search is provided more than once', async () => {
+			const response = await request(app)
+				.get('/changemakers?_content=garden&_content=solar')
+				.set(authHeader)
+				.expect(400);
+			expect(response.body).toMatchObject({
+				name: 'InputValidationError',
+				message: expectString(),
+			});
+		});
+
 		it('returns changemakers matching both search and proposal filter', async () => {
 			const db = getDatabase();
 			const testUser = await loadTestUser(db);

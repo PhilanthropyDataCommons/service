@@ -453,6 +453,71 @@ describe('/proposals', () => {
 			});
 		});
 
+		it('matches every word of a multi-word search regardless of order', async () => {
+			const db = getDatabase();
+			const testUser = await loadTestUser(db);
+			const testUserAuthContext = getAuthContext(testUser);
+			const opportunity = await createTestOpportunity(db, testUserAuthContext);
+			const systemSource = await loadSystemSource(db, null);
+			const baseField = await createTestBaseField(db, null);
+			const applicationForm = await createApplicationForm(db, null, {
+				opportunityId: opportunity.id,
+				name: null,
+			});
+			const applicationFormField = await createApplicationFormField(db, null, {
+				applicationFormId: applicationForm.id,
+				baseFieldShortCode: baseField.shortCode,
+				position: 1,
+				label: 'Summary',
+				instructions: 'Please enter a short summary of the proposal.',
+				inputType: null,
+			});
+			const createProposalWithSummary = async (
+				summary: string,
+			): Promise<Proposal> => {
+				const proposal = await createTestProposal(db, testUserAuthContext, {
+					opportunityId: opportunity.id,
+				});
+				const proposalVersion = await createProposalVersion(
+					db,
+					testUserAuthContext,
+					{
+						proposalId: proposal.id,
+						applicationFormId: applicationForm.id,
+						sourceId: systemSource.id,
+					},
+				);
+				await createProposalFieldValue(db, null, {
+					proposalVersionId: proposalVersion.id,
+					applicationFormFieldId: applicationFormField.id,
+					position: 1,
+					value: summary,
+					isValid: true,
+					goodAsOf: null,
+				});
+				return proposal;
+			};
+			const matchingProposal = await createProposalWithSummary(
+				'Expanding the community garden',
+			);
+			await createProposalWithSummary('Garden tools for the school');
+
+			const response = await request(app)
+				.get('/proposals')
+				.query({ _content: 'garden community' })
+				.set(authHeaderWithAdminRole)
+				.expect(200);
+
+			expect(response.body).toEqual({
+				total: 1,
+				entries: [
+					expectObjectContaining({
+						id: matchingProposal.id,
+					}),
+				],
+			});
+		});
+
 		it('returns all proposals present in the database regardless of createdBy value when loading as an administrator', async () => {
 			const db = getDatabase();
 			const testUser = await loadTestUser(db);

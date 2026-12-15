@@ -667,6 +667,56 @@ describe('/permissionGrants', () => {
 			});
 		});
 
+		it('filters by whether a permission grant is self-granted', async () => {
+			const db = getDatabase();
+			const authContext = await getTestAuthContext(db);
+			const otherUser = await createTestUser(db, null);
+			const changemaker = await createTestChangemaker(db, authContext);
+			const selfGrant = await createTestPermissionGrant(db, authContext);
+			const otherUserGrant = await createTestPermissionGrant(db, authContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: otherUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.CHANGEMAKER,
+				changemakerId: changemaker.id,
+				scope: [PermissionGrantEntityType.CHANGEMAKER],
+				verbs: [PermissionGrantVerb.VIEW],
+			});
+
+			const notSelfGrantedResponse = await agent
+				.get('/permissionGrants?selfGranted=false')
+				.set(adminUserAuthHeader)
+				.expect(200);
+			expect(notSelfGrantedResponse.body).toMatchObject({
+				total: 1,
+				entries: [{ id: otherUserGrant.id }],
+			});
+
+			const selfGrantedResponse = await agent
+				.get('/permissionGrants?selfGranted=true')
+				.set(adminUserAuthHeader)
+				.expect(200);
+			expect(selfGrantedResponse.body).toMatchObject({
+				total: 1,
+				entries: [{ id: selfGrant.id }],
+			});
+
+			const unfilteredResponse = await agent
+				.get('/permissionGrants')
+				.set(adminUserAuthHeader)
+				.expect(200);
+			expect(unfilteredResponse.body).toMatchObject({
+				total: 2,
+				entries: [{ id: otherUserGrant.id }, { id: selfGrant.id }],
+			});
+		});
+
+		it('returns 400 when selfGranted is not a boolean', async () => {
+			await agent
+				.get('/permissionGrants?selfGranted=banana')
+				.set(adminUserAuthHeader)
+				.expect(400);
+		});
+
 		it('orders by id descending when no sort is provided', async () => {
 			const db = getDatabase();
 			const authContext = await getTestAuthContext(db);

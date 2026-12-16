@@ -66,6 +66,16 @@ const mockJwt = getMockJwt({
 	sub: nonNullKeycloakIdToString(getTestUserKeycloakUserId()),
 });
 
+const getMockJwtWithOrganizations = (
+	keycloakOrganizationIds: string[],
+): { Authorization: string } =>
+	getMockJwt({
+		sub: nonNullKeycloakIdToString(getTestUserKeycloakUserId()),
+		organizations: Object.fromEntries(
+			keycloakOrganizationIds.map((id) => [id, { id }]),
+		),
+	});
+
 const mockJwtWithoutSub = getMockJwt();
 
 const mockJwtWithAdminRole = getMockJwt({
@@ -117,4 +127,5 @@ export {
 	mockOrgId,
 	getMockJwt,
 	getMockJwks,
+	getMockJwtWithOrganizations,
 };

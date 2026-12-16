@@ -982,6 +982,48 @@ describe('/organizations', () => {
 				total: 2,
 			});
 		});
+
+		it('returns only the organizations listed by the requesting token', async () => {
+			const db = getDatabase();
+			const listedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Listed Org',
+			});
+			const unlistedOrganization = await createTestOrganization(db, {
+				keycloakOrganizationName: 'Unlisted Org',
+			});
+			const viewer = await createTestUser(db, null);
+			const getViewerAuthHeader = (
+				keycloakOrganizationId: string,
+			): { Authorization: string } =>
+				getMockJwt({
+					sub: nonNullKeycloakIdToString(viewer.keycloakUserId),
+					organizations: { fooOrganization: { id: keycloakOrganizationId } },
+				});
+
+			await agent
+				.get('/organizations')
+				.set(getViewerAuthHeader(unlistedOrganization.keycloakOrganizationId))
+				.expect(200);
+			const response = await agent
+				.get('/organizations')
+				.set(getViewerAuthHeader(listedOrganization.keycloakOrganizationId))
+				.expect(200);
+			expect(response.body).toStrictEqual({
+				entries: [
+					{
+						changemaker: null,
+						dataProvider: null,
+						funder: null,
+						keycloakOrganizationId: listedOrganization.keycloakOrganizationId,
+						keycloakOrganizationName: 'Listed Org',
+						disabledAt: null,
+						members: [],
+						formerMembers: [],
+					},
+				],
+				total: 1,
+			});
+		});
 	});
 
 	describe('POST /organizations/sync', () => {

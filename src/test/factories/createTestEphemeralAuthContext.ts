@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import { MS_PER_SECOND, SECONDS_PER_HOUR } from '../../constants';
 import {
 	createEphemeralAuthContextOrganization,
 	createOrUpdateEphemeralAuthContext,
@@ -22,7 +23,9 @@ const createTestEphemeralAuthContext = async (
 	const defaultValues: InternallyWritableEphemeralAuthContext = {
 		tokenId: `testToken:${uuidv4()}`,
 		userKeycloakUserId: getTestUserKeycloakUserId(),
-		notAfter: 'infinity',
+		notAfter: new Date(
+			Date.now() + SECONDS_PER_HOUR * MS_PER_SECOND,
+		).toISOString(),
 	};
 	const { item } = await createOrUpdateEphemeralAuthContext(db, authContext, {
 		...defaultValues,

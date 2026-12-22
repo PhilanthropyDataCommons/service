@@ -3,6 +3,7 @@ import { app } from '../app';
 import {
 	createApplicationForm,
 	createApplicationFormField,
+	createBulkUploadTask,
 	createOrUpdateBaseField,
 	createPermissionGrant,
 	createProposalVersion,
@@ -14,6 +15,7 @@ import {
 import { getLogger } from '../logger';
 import {
 	createTestBaseField,
+	createTestFile,
 	createTestFunder,
 	createTestOpportunity,
 	createTestProposal,
@@ -24,6 +26,7 @@ import {
 	PermissionGrantEntityType,
 	PermissionGrantGranteeType,
 	PermissionGrantVerb,
+	TaskStatus,
 } from '../types';
 import { NO_LIMIT, NO_OFFSET } from '../constants';
 import { getAuthContext, loadTestUser } from '../test/utils';
@@ -1417,6 +1420,95 @@ describe('/applicationForms', () => {
 			expect(
 				(await loadTableMetrics(db, 'application_form_fields')).count,
 			).toEqual(applicationFormFieldsBefore.count);
+		});
+
+		it('returns 422 and deletes nothing when a bulk upload task refers to the application form', async () => {
+			const db = getDatabase();
+			const systemUser = await loadSystemUser(db, null);
+			const systemUserAuthContext = getAuthContext(systemUser);
+			const testUser = await loadTestUser(db);
+			const testUserAuthContext = getAuthContext(testUser);
+			const opportunity = await createTestOpportunity(
+				db,
+				systemUserAuthContext,
+			);
+			const applicationForm = await createApplicationForm(
+				db,
+				systemUserAuthContext,
+				{
+					opportunityId: opportunity.id,
+					name: null,
+				},
+			);
+			const baseField = await createTestBaseField(db, null);
+			const applicationFormField = await createApplicationFormField(db, null, {
+				applicationFormId: applicationForm.id,
+				baseFieldShortCode: baseField.shortCode,
+				position: 1,
+				label: 'Name of Organization',
+				instructions: null,
+				inputType: null,
+			});
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.APPLICATION_FORM,
+				applicationFormId: applicationForm.id,
+				scope: [PermissionGrantEntityType.APPLICATION_FORM],
+				verbs: [PermissionGrantVerb.VIEW],
+			});
+			await createPermissionGrant(db, systemUserAuthContext, {
+				granteeType: PermissionGrantGranteeType.USER,
+				granteeUserKeycloakUserId: testUser.keycloakUserId,
+				contextEntityType: PermissionGrantEntityType.APPLICATION_FORM_FIELD,
+				applicationFormFieldId: applicationFormField.id,
+				scope: [PermissionGrantEntityType.APPLICATION_FORM_FIELD],
+				verbs: [PermissionGrantVerb.VIEW],
+			});
+			const source = await createTestSource(db, systemUserAuthContext);
+			const proposalsDataFile = await createTestFile(db, testUserAuthContext);
+			await createBulkUploadTask(db, testUserAuthContext, {
+				sourceId: source.id,
+				applicationFormId: applicationForm.id,
+				proposalsDataFileId: proposalsDataFile.id,
+				attachmentsArchiveFileId: null,
+				status: TaskStatus.FAILED,
+			});
+			const applicationFormsBefore = await loadTableMetrics(
+				db,
+				'application_forms',
+			);
+			const applicationFormFieldsBefore = await loadTableMetrics(
+				db,
+				'application_form_fields',
+			);
+			const bulkUploadTasksBefore = await loadTableMetrics(
+				db,
+				'bulk_upload_tasks',
+			);
+			const permissionGrantsBefore = await loadTableMetrics(
+				db,
+				'permission_grants',
+			);
+
+			const response = await request(app)
+				.delete(`/applicationForms/${applicationForm.id}`)
+				.set(authHeaderWithAdminRole)
+				.expect(422);
+
+			expect(response.body).toMatchObject({ name: 'DatabaseError' });
+			expect((await loadTableMetrics(db, 'application_forms')).count).toEqual(
+				applicationFormsBefore.count,
+			);
+			expect(
+				(await loadTableMetrics(db, 'application_form_fields')).count,
+			).toEqual(applicationFormFieldsBefore.count);
+			expect((await loadTableMetrics(db, 'bulk_upload_tasks')).count).toEqual(
+				bulkUploadTasksBefore.count,
+			);
+			expect((await loadTableMetrics(db, 'permission_grants')).count).toEqual(
+				permissionGrantsBefore.count,
+			);
 		});
 	});
 });

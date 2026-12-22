@@ -115,8 +115,8 @@
 	},
 	"delete": {
 		"operationId": "deleteInitiativeById",
-		"summary": "Deletes a specific initiative.",
-		"description": "Requires `delete` permission at the `initiative` scope on the initiative or on its changemaker. The deletion does not cascade: an initiative that still has field values cannot be deleted, and nothing is changed when the request is refused. Permission grants whose context is the initiative are removed with it.",
+		"summary": "Safely deletes an initiative.",
+		"description": "Requires `delete` permission at the `initiative` scope. Refused when the initiative has field values.",
 		"tags": ["Initiatives"],
 		"security": [
 			{

@@ -19,5 +19,10 @@ opportunitiesRouter.get(
 	requireAuthentication,
 	opportunitiesHandlers.getOpportunities,
 );
+opportunitiesRouter.delete(
+	'/:opportunityId',
+	requireAuthentication,
+	opportunitiesHandlers.deleteOpportunity,
+);
 
 export { opportunitiesRouter };

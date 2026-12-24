@@ -25,6 +25,11 @@ initiativesRouter.patch(
 	requireAuthentication,
 	initiativesHandlers.patchInitiative,
 );
+initiativesRouter.delete(
+	'/:initiativeId',
+	requireAuthentication,
+	initiativesHandlers.deleteInitiative,
+);
 initiativesRouter.post(
 	'/:initiativeId/fieldValues',
 	requireAuthentication,

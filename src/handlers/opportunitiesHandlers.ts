@@ -6,10 +6,12 @@ import {
 	createOpportunity,
 	getLimitValues,
 	hasFunderPermission,
+	hasOpportunityPermission,
 	hasTerminologySetPermission,
 	loadFunder,
 	loadOpportunity,
 	loadOpportunityBundle,
+	removeOpportunity,
 } from '../database';
 import {
 	getSelfManageGrantFragment,
@@ -124,7 +126,42 @@ const postOpportunity = async (req: Request, res: Response): Promise<void> => {
 		.send(committedOpportunity);
 };
 
+const deleteOpportunity = async (
+	req: Request,
+	res: Response,
+): Promise<void> => {
+	if (!isAuthContext(req)) {
+		throw new FailedMiddlewareError('Unexpected lack of auth context.');
+	}
+	const db = getDatabase();
+	const { opportunityId } = coerceParams(req.params);
+	if (!isId(opportunityId)) {
+		throw new InputValidationError('Invalid id parameter.', isId.errors ?? []);
+	}
+
+	await loadOpportunity(db, req, opportunityId);
+
+	if (
+		!(await hasOpportunityPermission(db, req, {
+			opportunityId,
+			permission: PermissionGrantVerb.DELETE,
+			scope: PermissionGrantEntityType.OPPORTUNITY,
+		}))
+	) {
+		throw new ForbiddenError(
+			'Authenticated user does not have permission to delete the specified opportunity.',
+		);
+	}
+
+	const removedOpportunity = await removeOpportunity(db, req, opportunityId);
+	res
+		.status(HTTP_STATUS.SUCCESSFUL.OK)
+		.contentType('application/json')
+		.send(removedOpportunity);
+};
+
 export const opportunitiesHandlers = {
+	deleteOpportunity,
 	getOpportunities,
 	getOpportunity,
 	postOpportunity,

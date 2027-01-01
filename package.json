@@ -70,8 +70,8 @@
 		"dclint": "^3.1.0",
 		"eslint": "^9.39.5",
 		"eslint-config-love": "154.1.0",
-		"eslint-config-prettier": "^10.1.8",
-		"eslint-import-resolver-typescript": "^4.4.5",
+		"eslint-config-prettier": "^10.2.0",
+		"eslint-import-resolver-typescript": "^4.4.6",
 		"eslint-plugin-pino": "^1.0.3",
 		"eslint-plugin-sort-exports": "^0.9.1",
 		"expect-type": "^1.4.0",
@@ -87,7 +87,7 @@
 		"ts-jest": "^29.4.15",
 		"ts-node": "^10.9.2",
 		"typescript": "^6.0.3",
-		"typescript-eslint": "^8.74.0",
+		"typescript-eslint": "^8.77.0",
 		"yaml": "^2.9.1"
 	},
 	"dependencies": {
